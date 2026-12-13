@@ -26,6 +26,6 @@ if (contactForm) contactForm.addEventListener('submit', event => {
     '\nService: ' + data.get('service') + '\n\nMessage:\n' + data.get('message')
   );
   const status = document.getElementById('formMessage');
-  if (status) status.textContent = 'Your email app will open with the enquiry prepared. Please add the confirmed VallyTechSolutions email address before sending; no information is submitted to this website.';
+  if (status) status.textContent = 'Your email app is opening with the enquiry addressed to VallyTechSolutions. Review the details and press Send; this website does not submit enquiries directly.';
   window.location.href = 'mailto:vallytechsolutions.bizassist26@outlook.com?subject=' + subject + '&body=' + body;
 });
