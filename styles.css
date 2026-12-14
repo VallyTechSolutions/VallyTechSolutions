@@ -32,3 +32,38 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:900px){.promise-section{grid-template-columns:1fr;gap:30px}}
 @media(max-width:650px){.promise-section{padding:68px 6%;gap:28px}.promise-intro h2{font-size:34px}.promise-card{padding:15px 13px;grid-template-columns:36px 1fr 20px}.promise-symbol{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){.hero-glow,.art-core,.orbit-one,.orbit-two,.float-card{animation:none!important}}
+
+/* BizAssist flagship product showcase */
+.yellow-button{background:linear-gradient(110deg,#ffe36a,#ffbd19);color:#17243a;box-shadow:0 12px 34px rgba(255,190,25,.18)}
+.bizassist-feature{padding:105px 7.2%;background:radial-gradient(ellipse at 8% 18%,rgba(255,196,39,.10),transparent 32%),linear-gradient(145deg,#091a32,#102746 58%,#08182e);border-top:1px solid var(--line);border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.bizassist-topline{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.product-pill{font-size:9px;letter-spacing:1.4px;color:#ffdc62;border:1px solid rgba(255,207,50,.35);padding:9px 13px;border-radius:30px}
+.bizassist-hero{display:grid;grid-template-columns:.65fr 1.35fr;gap:7%;align-items:center;padding:45px 0 72px}
+.bee-emblem{width:min(100%,300px);aspect-ratio:1;border-radius:34px;background:linear-gradient(145deg,#ffdf5a,#ffb900);box-shadow:0 28px 90px rgba(255,190,25,.18);display:grid;place-items:center;position:relative;margin:auto}
+.bee-emblem svg{position:absolute;width:77%;height:77%;fill:none;stroke:#182b45;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.bee-emblem .bee-body{fill:#182b45;stroke:#182b45}.bee-emblem .bee-stripe{stroke:#ffce35;stroke-width:7}.bee-emblem .bee-wing{stroke:#182b45}.bee-emblem .bee-eye{stroke:#ffce35;stroke-width:6}.bee-emblem .bee-smile{stroke:#ffce35;stroke-width:4}
+.bee-emblem>span{position:absolute;font:800 30px var(--display);color:#ffcf32;bottom:32px;right:34px;text-shadow:0 2px 12px rgba(0,0,0,.25)}
+.bizassist-copy h2{font:800 clamp(38px,5vw,64px)/1.1 var(--display);letter-spacing:-2.8px;margin:0 0 22px}
+.bizassist-copy h2 em,.capability-heading h3 em{color:#ffcf32;font-style:normal}
+.bizassist-copy>p:not(.eyebrow){max-width:660px;color:#b5c6d9;font-size:14px;line-height:1.9}
+.bizassist-actions{display:flex;align-items:center;gap:25px;flex-wrap:wrap;margin-top:28px}
+.product-note{font-size:10px!important;color:#8099b5!important;margin-top:23px}
+.capability-heading{text-align:center;margin:0 auto 38px;max-width:720px}
+.capability-heading h3{font:800 clamp(28px,3.8vw,43px)/1.2 var(--display);letter-spacing:-1.7px;margin:0 0 12px}
+.capability-heading>p:last-child{font-size:13px;color:var(--muted)}
+.capability-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.capability-card{min-height:245px;padding:24px;background:linear-gradient(145deg,rgba(17,43,73,.95),rgba(9,27,49,.96));border:1px solid rgba(155,190,225,.15);border-radius:9px;position:relative;transition:transform .25s,border-color .25s,background .25s}
+.capability-card:hover{transform:translateY(-4px);border-color:rgba(255,207,50,.42);background:linear-gradient(145deg,#15375b,#0b2039)}
+.cap-icon{display:block;color:#ffcf32;font-size:25px;margin-bottom:18px}
+.cap-status{display:inline-block;font-size:8px;letter-spacing:1px;text-transform:uppercase;padding:5px 8px;border-radius:30px;margin-bottom:12px}
+.cap-status.available{background:rgba(66,214,163,.12);color:#75e4bd}.cap-status.developing{background:rgba(255,193,67,.12);color:#ffd36c}
+.capability-card h4{font:700 16px var(--display);margin:0 0 10px;color:#f3f7fc}
+.capability-card p{font-size:11px;line-height:1.8;color:#a9bdd2;margin:0 0 15px}
+.capability-card small{font-size:9px;color:#ffda68;letter-spacing:.3px}
+.integration-band{margin-top:26px;padding:30px;border:1px solid rgba(255,207,50,.24);border-radius:9px;background:linear-gradient(110deg,rgba(255,198,43,.08),rgba(20,52,83,.5));display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}
+.integration-band h3{font:700 22px var(--display);margin:0 0 10px}.integration-band p:not(.eyebrow){font-size:11px;color:var(--muted);line-height:1.8;margin:0}
+.integration-tags{display:flex;gap:9px;flex-wrap:wrap}
+.integration-tags span{font-size:10px;color:#f4d777;border:1px solid rgba(255,207,50,.25);border-radius:30px;padding:9px 12px;background:rgba(7,21,43,.5)}
+.bizassist-footnote{font-size:9px;color:#829bb6;line-height:1.7;margin-top:20px}
+@media(max-width:900px){.bizassist-hero{grid-template-columns:.7fr 1.3fr;gap:5%}.bee-emblem{width:220px}.capability-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){.bizassist-feature{padding:72px 6%}.bizassist-topline{align-items:flex-start}.bizassist-hero{grid-template-columns:1fr;padding:35px 0 55px;gap:35px}.bee-emblem{width:190px;border-radius:26px}.bizassist-copy h2{font-size:40px}.bizassist-actions{align-items:flex-start;flex-direction:column;gap:18px}.capability-grid{grid-template-columns:1fr}.capability-card{min-height:unset}.integration-band{grid-template-columns:1fr;padding:22px;gap:22px}.capability-heading{text-align:left}.product-pill{font-size:8px}}
