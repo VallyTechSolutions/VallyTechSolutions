@@ -17,7 +17,10 @@ declare
   folder_b uuid := gen_random_uuid();
   file_a uuid := gen_random_uuid();
   file_b uuid := gen_random_uuid();
+  object_a uuid := gen_random_uuid();
+  object_b uuid := gen_random_uuid();
   visible_count integer;
+  denied boolean := false;
 begin
   -- Create disposable Auth identities. These are not usable login accounts.
   insert into auth.users (
@@ -43,6 +46,11 @@ begin
   values (user_a, file_a, 1, user_a::text || '/' || file_a::text || '/v1.txt', 1, user_a),
          (user_b, file_b, 1, user_b::text || '/' || file_b::text || '/v1.txt', 1, user_b);
 
+  -- Metadata-only fixtures exercise Storage object RLS without writing binary objects.
+  insert into storage.objects(id,bucket_id,name,owner_id)
+  values (object_a,'vallytech-customer-files',user_a::text || '/' || file_a::text || '/a-private.txt',user_a::text),
+         (object_b,'vallytech-customer-files',user_b::text || '/' || file_b::text || '/b-private.txt',user_b::text);
+
   -- Customer A can see only A's private records.
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', user_a::text, true);
@@ -64,6 +72,16 @@ begin
   if visible_count <> 0 then raise exception 'FAIL: customer A deleted customer B file'; end if;
   select count(*) into visible_count from public.folders where id = folder_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B folder'; end if;
+  select count(*) into visible_count from storage.objects where bucket_id='vallytech-customer-files';
+  if visible_count <> 1 then raise exception 'FAIL: customer A sees % storage objects, expected exactly 1', visible_count; end if;
+  select count(*) into visible_count from storage.objects where id=object_b;
+  if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B storage object'; end if;
+  begin
+    insert into storage.objects(id,bucket_id,name,owner_id)
+    values (gen_random_uuid(),'vallytech-customer-files',user_b::text || '/unauthorized.txt',user_a::text);
+  exception when insufficient_privilege then denied := true;
+  end;
+  if not denied then raise exception 'FAIL: customer A inserted an object into customer B storage path'; end if;
   perform set_config('role', 'none', true);
 
   -- Customer B can see only B's private records.
@@ -87,9 +105,20 @@ begin
   if visible_count <> 0 then raise exception 'FAIL: customer B deleted customer A file'; end if;
   select count(*) into visible_count from public.folders where id = folder_a;
   if visible_count <> 0 then raise exception 'FAIL: customer B can read customer A folder'; end if;
+  select count(*) into visible_count from storage.objects where bucket_id='vallytech-customer-files';
+  if visible_count <> 1 then raise exception 'FAIL: customer B sees % storage objects, expected exactly 1', visible_count; end if;
+  select count(*) into visible_count from storage.objects where id=object_a;
+  if visible_count <> 0 then raise exception 'FAIL: customer B can read customer A storage object'; end if;
+  denied := false;
+  begin
+    insert into storage.objects(id,bucket_id,name,owner_id)
+    values (gen_random_uuid(),'vallytech-customer-files',user_a::text || '/unauthorized.txt',user_b::text);
+  exception when insufficient_privilege then denied := true;
+  end;
+  if not denied then raise exception 'FAIL: customer B inserted an object into customer A storage path'; end if;
   reset role;
 
-  raise notice 'PASS: unshared folder, file and version records are isolated in both directions.';
+  raise notice 'PASS: unshared folders, files, versions and Storage object metadata are isolated in both directions.';
 end $$;
 
 rollback;
