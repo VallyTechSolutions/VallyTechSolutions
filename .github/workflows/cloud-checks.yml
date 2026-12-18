@@ -1,0 +1,52 @@
+name: VallyTech Cloud checks
+
+on:
+  pull_request:
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-checks.yml"
+      - "products.html"
+      - "supabase/**"
+  push:
+    branches:
+      - "feature/vallytech-cloud-owner-foundation"
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-checks.yml"
+      - "products.html"
+      - "supabase/**"
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Check Cloud JavaScript syntax
+        run: node --check cloud/cloud.js
+      - name: Verify required Cloud files and product link
+        run: |
+          test -s cloud/index.html
+          test -s cloud/cloud.css
+          test -s cloud/cloud.js
+          test -s cloud/docs/BACKUP-AND-RECOVERY.md
+          test -s cloud/docs/AUTH-CONFIGURATION.md
+          test -s cloud/tests/two-customer-isolation.sql
+          grep -q "rollback;" cloud/tests/two-customer-isolation.sql
+          grep -q "file_versions" cloud/tests/two-customer-isolation.sql
+          grep -q "Additional Redirect URLs" cloud/docs/AUTH-CONFIGURATION.md
+          grep -q "Storage objects" cloud/docs/BACKUP-AND-RECOVERY.md
+          grep -q 'href="/cloud/"' products.html
+          grep -q 'vallytech-customer-files' cloud/cloud.js
+          grep -q "from('file_versions')" cloud/cloud.js
+          grep -q 'Version history' cloud/cloud.js
+          grep -q 'app_metadata' supabase/functions/owner-bootstrap/index.ts
+          grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
