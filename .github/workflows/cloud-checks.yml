@@ -1,0 +1,38 @@
+name: VallyTech Cloud checks
+
+on:
+  pull_request:
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-checks.yml"
+      - "products.html"
+  push:
+    branches:
+      - "feature/vallytech-cloud-owner-foundation"
+    paths:
+      - "cloud/**"
+      - ".github/workflows/cloud-checks.yml"
+      - "products.html"
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Cloud JavaScript syntax
+        run: node --check cloud/cloud.js
+      - name: Verify required Cloud files and product link
+        run: |
+          test -s cloud/index.html
+          test -s cloud/cloud.css
+          test -s cloud/cloud.js
+          grep -q 'href="/cloud/"' products.html
+          grep -q 'vallytech-customer-files' cloud/cloud.js
