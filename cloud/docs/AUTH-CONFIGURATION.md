@@ -14,7 +14,7 @@ In **Authentication → URL Configuration**:
 - **Site URL:** `https://vallytechsolutions-website.onrender.com/`
 - **Additional Redirect URLs:** include the exact URL `https://vallytechsolutions-website.onrender.com/cloud/`
 
-Do not add broad wildcards or staging URLs. The Cloud sign-up code passes the current Cloud page URL as `emailRedirectTo`, so the exact `/cloud/` path must be allow-listed.
+Do not add broad wildcards or staging URLs. The proposed Cloud sign-up code pins `emailRedirectTo` to `https://vallytechsolutions-website.onrender.com/cloud/`, so the exact `/cloud/` path must be allow-listed.
 
 Supabase reference: https://supabase.com/docs/guides/auth/redirect-urls
 
@@ -37,4 +37,4 @@ Supabase reference: https://supabase.com/docs/guides/auth/redirect-urls
 
 ## Current blocker
 
-The owner identity and owner role are present, and the owner-verification function is active. Auth URL settings and the email confirmation redirect have not yet been inspected in the Supabase Dashboard or proven through a live email round trip. Do not mark authentication end-to-end complete until that test passes.
+The owner identity and owner role are present, and the owner-verification function is active. The proposed code now targets the production `/cloud/` URL explicitly. Auth URL settings still need to be inspected in the Supabase Dashboard, and a fresh test signup/confirmation email round trip must pass after the change is deployed. Do not mark authentication end-to-end complete until that test passes.
