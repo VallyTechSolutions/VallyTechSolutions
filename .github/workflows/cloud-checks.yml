@@ -56,6 +56,9 @@ jobs:
           grep -q 'jszip@3.10.1' cloud/index.html
           grep -q 'storage.objects' cloud/tests/two-customer-isolation.sql
           grep -q 'app_metadata' supabase/functions/owner-bootstrap/index.ts
+          grep -q 'serverOwnerVerified' cloud/cloud.js
+          grep -q 'verifyOwner(session,false)' cloud/cloud.js
+          grep -q "data.role!=='owner'" cloud/cloud.js
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
           grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
           ! grep -q "secure sharing" cloud/index.html
