@@ -3,13 +3,35 @@
   const auth=$('authPanel'),drive=$('drivePanel'),ownerPanel=$('ownerPanel'),ownerClaim=$('ownerClaim');
   $('year').textContent=new Date().getFullYear();
   const msg=(id,t)=>$(id).textContent=t,OWNER_EMAIL='vallytechsolutions.bizassist26@outlook.com';
+  let serverOwnerVerified=false,ownerVerificationAttemptedFor=null;
   const safeName=name=>name.replace(/[\\\\/]/g,'_').replace(/[\\x00-\\x1f]/g,'_');
   function render(session){
     auth.classList.toggle('hidden',!!session);drive.classList.toggle('hidden',!session);
-    if(!session){ownerPanel.classList.add('hidden');ownerClaim.classList.add('hidden');return}
-    const user=session.user,isOwner=user.app_metadata&&user.app_metadata.role==='owner',isOwnerEmail=(user.email||'').toLowerCase()===OWNER_EMAIL;
+    if(!session){serverOwnerVerified=false;ownerVerificationAttemptedFor=null;ownerPanel.classList.add('hidden');ownerClaim.classList.add('hidden');return}
+    const user=session.user,isOwner=!!(user.app_metadata&&user.app_metadata.role==='owner')||(serverOwnerVerified&&ownerVerificationAttemptedFor===user.id),isOwnerEmail=(user.email||'').toLowerCase()===OWNER_EMAIL;
     ownerPanel.classList.toggle('hidden',!isOwner);ownerClaim.classList.toggle('hidden',isOwner||!isOwnerEmail||!user.email_confirmed_at);
     $('accountLabel').textContent=user.email||'Signed in';load();
+    if(!isOwner&&isOwnerEmail&&user.email_confirmed_at&&ownerVerificationAttemptedFor!==user.id){
+      ownerVerificationAttemptedFor=user.id;
+      Promise.resolve().then(()=>verifyOwner(session,false));
+    }
+  }
+  async function verifyOwner(session,showButtonFeedback=true){
+    const button=$('claimOwner');
+    if(showButtonFeedback){button.disabled=true;button.textContent='Verifying…'}
+    msg('ownerMessage','Checking your existing owner role securely with the server…');
+    const {data,error}=await s.functions.invoke('owner-bootstrap',{body:{}});
+    if(error||!data||data.ok!==true||data.role!=='owner'){
+      serverOwnerVerified=false;
+      msg('ownerMessage','Owner access could not be confirmed by the server: '+(error?.message||'unexpected verification response'));
+      if(showButtonFeedback){button.disabled=false;button.textContent='Try owner verification again'}
+      return;
+    }
+    serverOwnerVerified=true;
+    ownerVerificationAttemptedFor=session.user.id;
+    const {data:{session:refreshedSession}}=await s.auth.refreshSession();
+    render(refreshedSession||session);
+    msg('ownerMessage','Owner access verified by the server. Your BizAssist and VallyTech Cloud workspaces remain separate.');
   }
   async function load(){
     const [{data:folders,error:a},{data:files,error:b}]=await Promise.all([
@@ -176,7 +198,7 @@
   $('restoreFile').onchange=()=>{const file=$('restoreFile').files[0];if(file)restoreRecoveryPackage(file)};
   $('authForm').onsubmit=async e=>{e.preventDefault();msg('authMessage','Signing in…');const {data,error}=await s.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMessage',error.message);else render(data.session)};
   $('signUp').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8)return msg('authMessage','Enter a valid email and password of at least 8 characters.');msg('authMessage','Creating account…');const {data,error}=await s.auth.signUp({email,password,options:{emailRedirectTo:'https://vallytechsolutions-website.onrender.com/cloud/'}});msg('authMessage',error?error.message:(data.session?'Account created.':'Account created. Check your email to confirm.'));if(data.session)render(data.session)};
-  $('claimOwner').onclick=async()=>{const button=$('claimOwner');button.disabled=true;button.textContent='Verifying…';msg('ownerMessage','Checking the verified account against the server-side owner allow-list…');const {data,error}=await s.functions.invoke('owner-bootstrap',{body:{}});if(error){msg('ownerMessage','Owner verification did not complete: '+error.message);button.disabled=false;button.textContent='Try owner verification again';return}await s.auth.refreshSession();const {data:{session}}=await s.auth.getSession();render(session);if(session?.user?.app_metadata?.role==='owner')msg('ownerMessage','Owner access verified. BizAssist and VallyTech Cloud remain separate products.');else{msg('ownerMessage','The server did not return an owner role. No owner access was granted.');button.disabled=false;button.textContent='Try owner verification again'}};
+  $('claimOwner').onclick=async()=>{const {data:{session}}=await s.auth.getSession();if(session)await verifyOwner(session,true)};
   $('signOut').onclick=async()=>{await s.auth.signOut();render(null)};
   $('folderForm').onsubmit=async e=>{e.preventDefault();const {data:{user}}=await s.auth.getUser(),name=$('folderName').value.trim();if(!name)return;const {error}=await s.from('folders').insert({owner_id:user.id,name,parent_id:null});if(error)msg('driveMessage',error.message);else{$('folderName').value='';msg('driveMessage','Folder created.');load()}};
   $('fileInput').onchange=async e=>{const {data:{user}}=await s.auth.getUser();for(const file of [...e.target.files]){msg('driveMessage','Uploading '+file.name+'…');await uploadNew(file,user)}e.target.value='';msg('driveMessage','Upload processing complete.');load()};
