@@ -64,7 +64,7 @@ begin
   if visible_count <> 0 then raise exception 'FAIL: customer A deleted customer B file'; end if;
   select count(*) into visible_count from public.folders where id = folder_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B folder'; end if;
-  perform set_config('role', 'postgres', true);
+  perform set_config('role', 'none', true);
 
   -- Customer B can see only B's private records.
   execute 'set local role authenticated';
