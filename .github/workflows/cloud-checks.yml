@@ -23,6 +23,19 @@ permissions:
 jobs:
   cloud-static-checks:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -33,6 +46,14 @@ jobs:
           package-manager-cache: false
       - name: Check Cloud JavaScript syntax
         run: node --check cloud/cloud.js
+      - name: Prepare isolated Supabase-compatible test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f cloud/tests/supabase-test-bootstrap.sql
+      - name: Apply quota migration and execute two-customer RLS tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261218145000_add_customer_sharing_and_storage_quota.sql -f cloud/tests/two-customer-isolation.sql
       - name: Verify required Cloud files and product link
         run: |
           test -s cloud/index.html
@@ -41,6 +62,10 @@ jobs:
           test -s cloud/docs/BACKUP-AND-RECOVERY.md
           test -s cloud/docs/AUTH-CONFIGURATION.md
           test -s cloud/tests/two-customer-isolation.sql
+          test -s cloud/tests/supabase-test-bootstrap.sql
+          test -s cloud/tests/customer-sharing-and-quota.test.js
+          test -s supabase/functions/share-file/index.ts
+          test -s supabase/migrations/20261218145000_add_customer_sharing_and_storage_quota.sql
           grep -q "rollback;" cloud/tests/two-customer-isolation.sql
           grep -q "file_versions" cloud/tests/two-customer-isolation.sql
           grep -q "Additional Redirect URLs" cloud/docs/AUTH-CONFIGURATION.md
@@ -60,5 +85,11 @@ jobs:
           grep -q 'verifyOwner(session,false)' cloud/cloud.js
           grep -q "data.role!=='owner'" cloud/cloud.js
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
-          grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
-          ! grep -q "secure sharing" cloud/index.html
+          grep -q "Files can be shared privately" cloud/index.html
+          grep -q "vallytech_storage_usage_bytes" cloud/cloud.js
+          grep -q "share-file" cloud/cloud.js
+          grep -q "1 GB" cloud/index.html
+          grep -q "file_shares" supabase/functions/share-file/index.ts
+          grep -q "pg_advisory_xact_lock" supabase/migrations/20261218145000_add_customer_sharing_and_storage_quota.sql
+          node --test cloud/tests/customer-sharing-and-quota.test.js
+          ! grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
