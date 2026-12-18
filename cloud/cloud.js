@@ -74,6 +74,100 @@
     const {error:versionError}=await s.from('file_versions').insert({owner_id:user.id,file_id:id,version_number:1,storage_path:path,size_bytes:file.size});
     if(versionError){await s.from('files').delete().eq('id',id);await s.storage.from('vallytech-customer-files').remove([path]);msg('driveMessage','Version history setup failed; upload rolled back: '+versionError.message);return}
   }
+
+  // Recovery packages are customer-scoped: Supabase RLS limits every query to the signed-in user.
+  const RECOVERY_FORMAT='vallytech-cloud-recovery',RECOVERY_VERSION=1;
+  function recoveryStatus(message){msg('recoveryMessage',message)}
+  async function exportRecovery(){
+    const button=$('exportRecovery');button.disabled=true;
+    try{
+      if(!window.JSZip)throw new Error('Recovery archive library did not load. Refresh and try again.');
+      const {data:{user}}=await s.auth.getUser();if(!user)throw new Error('Please sign in again.');
+      recoveryStatus('Preparing your private recovery package…');
+      const [{data:folders,error:folderError},{data:files,error:fileError}]=await Promise.all([
+        s.from('folders').select('id,name,parent_id,created_at').order('created_at'),
+        s.from('files').select('id,name,folder_id,mime_type,size_bytes,storage_path,created_at,updated_at').order('created_at')
+      ]);
+      if(folderError||fileError)throw new Error((folderError||fileError).message);
+      const {data:versions,error:versionError}=await s.from('file_versions').select('id,file_id,version_number,size_bytes,storage_path,created_at,created_by').order('version_number');
+      if(versionError)throw new Error(versionError.message);
+      const zip=new JSZip(),objects=zip.folder('objects'),manifest={format:RECOVERY_FORMAT,version:RECOVERY_VERSION,createdAt:new Date().toISOString(),folders:folders||[],files:[],versions:[]};
+      let index=0,total=0;
+      const versionRows=versions||[];
+      for(const file of files||[]){
+        const rows=versionRows.filter(v=>v.file_id===file.id);
+        const effective=rows.length?rows:[{file_id:file.id,version_number:1,size_bytes:file.size_bytes,storage_path:file.storage_path,created_at:file.created_at,created_by:user.id}];
+        const entries=[];
+        for(const v of effective){
+          recoveryStatus('Backing up '+file.name+' · version '+v.version_number+'…');
+          const {data,error}=await s.storage.from('vallytech-customer-files').download(v.storage_path);
+          if(error)throw new Error('Could not back up '+file.name+': '+error.message);
+          total+=data.size;if(total>500*1024*1024)throw new Error('Recovery package exceeds the 500 MB browser export limit. Back up smaller groups of files.');
+          const archivePath='objects/'+String(++index).padStart(6,'0')+'.bin';
+          objects.file(archivePath,data);
+          entries.push({version_number:v.version_number,size_bytes:v.size_bytes,archive_path:archivePath,created_at:v.created_at});
+        }
+        manifest.files.push({name:file.name,folder_id:file.folder_id,mime_type:file.mime_type,size_bytes:file.size_bytes,created_at:file.created_at,updated_at:file.updated_at,versions:entries,current_version:Math.max(...entries.map(v=>v.version_number))});
+      }
+      zip.file('manifest.json',JSON.stringify(manifest,null,2));
+      recoveryStatus('Building encrypted-transport download package…');
+      const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}});
+      const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vallytech-cloud-recovery-'+new Date().toISOString().slice(0,10)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+      recoveryStatus('Recovery package downloaded. Keep it somewhere private and secure; it contains your files.');
+    }catch(error){recoveryStatus('Backup not completed: '+error.message)}
+    finally{button.disabled=false}
+  }
+  async function restoreRecoveryPackage(file){
+    const button=$('restoreRecovery');button.disabled=true;const uploaded=[],createdFileIds=[],createdFolderIds=[];
+    try{
+      if(!window.JSZip)throw new Error('Recovery archive library did not load. Refresh and try again.');
+      if(!file||file.size>550*1024*1024)throw new Error('Choose a valid recovery ZIP no larger than 550 MB.');
+      if(!confirm('Restore this package into your current private workspace? Existing files will not be overwritten.'))return;
+      const {data:{user}}=await s.auth.getUser();if(!user)throw new Error('Please sign in again.');
+      recoveryStatus('Reading recovery package…');
+      const zip=await JSZip.loadAsync(file),manifestEntry=zip.file('manifest.json');if(!manifestEntry)throw new Error('The ZIP does not contain a recovery manifest.');
+      const manifest=JSON.parse(await manifestEntry.async('string'));
+      if(manifest.format!==RECOVERY_FORMAT||manifest.version!==RECOVERY_VERSION||!Array.isArray(manifest.folders)||!Array.isArray(manifest.files))throw new Error('Unsupported or invalid VallyTech Cloud recovery package.');
+      const folderMap=new Map();
+      for(const folder of manifest.folders){
+        const id=crypto.randomUUID(),parent_id=folder.parent_id?folderMap.get(folder.parent_id)||null:null;
+        const {error}=await s.from('folders').insert({id,owner_id:user.id,name:String(folder.name||'Recovered folder').slice(0,120),parent_id});
+        if(error)throw new Error('Could not restore folder: '+error.message);
+        folderMap.set(folder.id,id);createdFolderIds.push(id);
+      }
+      for(const item of manifest.files){
+        if(!Array.isArray(item.versions)||!item.versions.length)throw new Error('A file entry has no recoverable versions.');
+        const fileId=crypto.randomUUID(),restoredVersions=[];
+        for(const version of item.versions){
+          const entry=zip.file(version.archive_path);if(!entry)throw new Error('Missing file data in recovery package: '+version.archive_path);
+          const blob=await entry.async('blob');if(blob.size>52428800)throw new Error('A recovered file exceeds the 50 MB per-file limit.');
+          const path=user.id+'/'+fileId+'/'+crypto.randomUUID()+'/'+safeName(item.name||'recovered-file');
+          recoveryStatus('Restoring '+(item.name||'file')+'…');
+          const {error:uploadError}=await s.storage.from('vallytech-customer-files').upload(path,blob,{upsert:false,contentType:item.mime_type||'application/octet-stream'});
+          if(uploadError)throw new Error('Could not restore '+item.name+': '+uploadError.message);
+          uploaded.push(path);restoredVersions.push({version_number:Number(version.version_number)||restoredVersions.length+1,storage_path:path,size_bytes:blob.size,created_at:version.created_at});
+        }
+        const current=restoredVersions.find(v=>v.version_number===Number(item.current_version))||restoredVersions[restoredVersions.length-1];
+        const {error:fileError}=await s.from('files').insert({id:fileId,owner_id:user.id,name:String(item.name||'Recovered file').slice(0,255),folder_id:folderMap.get(item.folder_id)||null,storage_path:current.storage_path,mime_type:item.mime_type||'application/octet-stream',size_bytes:current.size_bytes});
+        if(fileError)throw new Error('Could not restore file metadata: '+fileError.message);
+        createdFileIds.push(fileId);
+        for(const version of restoredVersions){
+          const {error}=await s.from('file_versions').insert({owner_id:user.id,file_id:fileId,version_number:version.version_number,storage_path:version.storage_path,size_bytes:version.size_bytes,created_by:user.id});
+          if(error)throw new Error('Could not restore file version: '+error.message);
+        }
+      }
+      recoveryStatus('Restore complete. '+createdFolderIds.length+' folders and '+createdFileIds.length+' files restored; original workspace files were left untouched.');
+      await load();
+    }catch(error){
+      for(const id of createdFileIds)await s.from('files').delete().eq('id',id);
+      for(const id of createdFolderIds.reverse())await s.from('folders').delete().eq('id',id);
+      if(uploaded.length)await s.storage.from('vallytech-customer-files').remove(uploaded);
+      recoveryStatus('Restore stopped and created records were rolled back where possible: '+error.message);
+    }finally{button.disabled=false;$('restoreFile').value=''}
+  }
+  $('exportRecovery').onclick=exportRecovery;
+  $('restoreRecovery').onclick=()=>$('restoreFile').click();
+  $('restoreFile').onchange=()=>{const file=$('restoreFile').files[0];if(file)restoreRecoveryPackage(file)};
   $('authForm').onsubmit=async e=>{e.preventDefault();msg('authMessage','Signing in…');const {data,error}=await s.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMessage',error.message);else render(data.session)};
   $('signUp').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||password.length<8)return msg('authMessage','Enter a valid email and password of at least 8 characters.');msg('authMessage','Creating account…');const {data,error}=await s.auth.signUp({email,password,options:{emailRedirectTo:location.href.split('?')[0]}});msg('authMessage',error?error.message:(data.session?'Account created.':'Account created. Check your email to confirm.'));if(data.session)render(data.session)};
   $('claimOwner').onclick=async()=>{const button=$('claimOwner');button.disabled=true;button.textContent='Verifying…';msg('ownerMessage','Checking the verified account against the server-side owner allow-list…');const {data,error}=await s.functions.invoke('owner-bootstrap',{body:{}});if(error){msg('ownerMessage','Owner verification did not complete: '+error.message);button.disabled=false;button.textContent='Try owner verification again';return}await s.auth.refreshSession();const {data:{session}}=await s.auth.getSession();render(session);if(session?.user?.app_metadata?.role==='owner')msg('ownerMessage','Owner access verified. BizAssist and VallyTech Cloud remain separate products.');else{msg('ownerMessage','The server did not return an owner role. No owner access was granted.');button.disabled=false;button.textContent='Try owner verification again'}};
