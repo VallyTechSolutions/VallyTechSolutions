@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - "feature/vallytech-cloud-owner-foundation"
+      - "fix/cloud-launch-readiness-accuracy"
     paths:
       - "cloud/**"
       - ".github/workflows/cloud-checks.yml"
@@ -50,3 +51,5 @@ jobs:
           grep -q 'Version history' cloud/cloud.js
           grep -q 'app_metadata' supabase/functions/owner-bootstrap/index.ts
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
+          grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
+          ! grep -q "secure sharing" cloud/index.html
