@@ -26,3 +26,11 @@ test("Cloud storage quota is checked by Storage RLS and serialized per customer"
   assert.match(migration, /storage\.objects/i);
   assert.match(migration, /grant execute .*authenticated/i);
 });
+
+test("the public quota RPC is invoker-only and delegates to a private helper", () => {
+  const hardening = fs.readFileSync(path.join(__dirname, "../../supabase/migrations/20261218150000_harden_storage_quota_rpc.sql"), "utf8");
+  assert.match(hardening, /create schema if not exists private/i);
+  assert.match(hardening, /private\.vallytech_storage_usage_bytes/);
+  assert.match(hardening, /public\.vallytech_storage_usage_bytes\(\)[\s\S]*?security invoker/i);
+  assert.match(hardening, /drop function if exists public\.vallytech_storage_usage_bytes\(uuid\)/i);
+});
