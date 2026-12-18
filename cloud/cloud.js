@@ -110,7 +110,7 @@
         manifest.files.push({name:file.name,folder_id:file.folder_id,mime_type:file.mime_type,size_bytes:file.size_bytes,created_at:file.created_at,updated_at:file.updated_at,versions:entries,current_version:Math.max(...entries.map(v=>v.version_number))});
       }
       zip.file('manifest.json',JSON.stringify(manifest,null,2));
-      recoveryStatus('Building encrypted-transport download package…');
+      recoveryStatus('Building recovery download package…');
       const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}});
       const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vallytech-cloud-recovery-'+new Date().toISOString().slice(0,10)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
       recoveryStatus('Recovery package downloaded. Keep it somewhere private and secure; it contains your files.');
@@ -128,7 +128,7 @@
       const zip=await JSZip.loadAsync(file),manifestEntry=zip.file('manifest.json');if(!manifestEntry)throw new Error('The ZIP does not contain a recovery manifest.');
       const manifest=JSON.parse(await manifestEntry.async('string'));
       if(manifest.format!==RECOVERY_FORMAT||manifest.version!==RECOVERY_VERSION||!Array.isArray(manifest.folders)||!Array.isArray(manifest.files)||manifest.folders.length>10000||manifest.files.length>10000)throw new Error('Unsupported or invalid VallyTech Cloud recovery package.');
-      const folderMap=new Map();
+      let restoredBytes=0;const folderMap=new Map();
       for(const folder of manifest.folders){
         const id=crypto.randomUUID();
         const {error}=await s.from('folders').insert({id,owner_id:user.id,name:String(folder.name||'Recovered folder').slice(0,120),parent_id:null});
@@ -142,7 +142,7 @@
         if(item.versions.length>1000)throw new Error('A file has too many saved versions to restore safely.');
         for(const version of item.versions){
           const entry=zip.file(version.archive_path);if(!entry)throw new Error('Missing file data in recovery package: '+version.archive_path);
-          const blob=await entry.async('blob');if(blob.size>52428800)throw new Error('A recovered file exceeds the 50 MB per-file limit.');
+          const blob=await entry.async('blob');restoredBytes+=blob.size;if(blob.size>52428800)throw new Error('A recovered file exceeds the 50 MB per-file limit.');if(restoredBytes>500*1024*1024)throw new Error('Recovery package exceeds the 500 MB total restore limit.');
           const path=user.id+'/'+fileId+'/'+crypto.randomUUID()+'/'+safeName(item.name||'recovered-file');
           recoveryStatus('Restoring '+(item.name||'file')+'…');
           const {error:uploadError}=await s.storage.from('vallytech-customer-files').upload(path,blob,{upsert:false,contentType:item.mime_type||'application/octet-stream'});
