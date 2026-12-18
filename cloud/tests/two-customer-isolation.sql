@@ -87,7 +87,7 @@ begin
   if not denied then raise exception 'FAIL: customer A exceeded the 1 GiB storage allowance'; end if;
   denied := false;
   begin
-    update storage.objects set metadata='{"size":1073741824}'::jsonb where id=object_a;
+    update storage.objects set metadata='{"size":1073741825}'::jsonb where id=object_a;
   exception when insufficient_privilege then denied := true;
   end;
   if not denied then raise exception 'FAIL: customer A exceeded the 1 GiB allowance through a Storage object update'; end if;
