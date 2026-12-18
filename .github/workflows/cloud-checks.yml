@@ -63,7 +63,6 @@ jobs:
           grep -q 'verifyOwner(session,false)' cloud/cloud.js
           grep -q "data.role!=='owner'" cloud/cloud.js
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
-          grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
           grep -q "Files can be shared privately" cloud/index.html
           grep -q "vallytech_storage_usage_bytes" cloud/cloud.js
           grep -q "share-file" cloud/cloud.js
