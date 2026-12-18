@@ -1,6 +1,6 @@
 # VallyTech Cloud backup and recovery runbook
 
-**Status: procedure documented; no backup has been taken or restore validated yet.**
+**Status: customer-scoped browser recovery controls are being added; platform-wide database and Storage backup/restore remain unverified.**
 
 Project: `vallytech-cloud` (`ygwukwgwejjbfajtkjix`)  
 Bucket: `vallytech-customer-files` (private)  
@@ -17,6 +17,12 @@ A complete recovery set contains all of the following:
 Supabase explicitly states that Free projects should regularly export database data and keep off-site backups, and that Storage objects are not included in database backups:
 - https://supabase.com/docs/guides/platform/backups
 - https://supabase.com/docs/guides/storage/management/download-objects
+
+## Customer workspace recovery controls
+
+The Cloud workspace includes a customer-scoped recovery export/import control. It uses the signed-in Supabase session and existing RLS/Storage policies; the export includes only folders, files and saved versions owned by that account. Files explicitly shared with the account are excluded. The ZIP contains a manifest and the file bytes. Restore creates new copies and does not overwrite existing workspace files.
+
+This browser recovery package is a convenience for an individual customer. It is **not** a database backup, does not include Auth users, RLS policies, Edge Functions, project settings, or every customer's files, and is not a substitute for the platform backup procedure below. The current implementation has a 50 MiB per-file upload/restore limit and a 500 MiB total export limit. Store packages securely because they contain customer documents.
 
 ## Backup procedure (owner-operated, no paid service required)
 
@@ -83,4 +89,4 @@ Official restore guidance: https://supabase.com/docs/guides/platform/migrating-w
 - [ ] Sample files download and open; versions are intact.
 - [ ] Recovery time and recovery point are recorded.
 
-**Current truth:** no backup schedule, backup artifact, encrypted off-site copy, or successful restore test is configured or verified yet. Do not accept customer files until this runbook has been executed and a restore has passed.
+**Current truth:** customer-scoped browser export/import controls are implemented in the proposed release, but an actual package export and restore have not yet been exercised. No platform-wide backup schedule, database dump, complete Storage object backup, encrypted off-site copy, or successful isolated platform restore has been configured or verified. Do not accept broad customer onboarding until the platform recovery checklist has been executed and a restore has passed. Do not accept customer files until this runbook has been executed and a restore has passed.
