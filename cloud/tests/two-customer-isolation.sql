@@ -47,9 +47,9 @@ begin
          (user_b, file_b, 1, user_b::text || '/' || file_b::text || '/v1.txt', 1, user_b);
 
   -- Metadata-only fixtures exercise Storage object RLS without writing binary objects.
-  insert into storage.objects(id,bucket_id,name,owner_id)
-  values (object_a,'vallytech-customer-files',user_a::text || '/' || file_a::text || '/a-private.txt',user_a::text),
-         (object_b,'vallytech-customer-files',user_b::text || '/' || file_b::text || '/b-private.txt',user_b::text);
+  insert into storage.objects(id,bucket_id,name,owner_id,metadata)
+  values (object_a,'vallytech-customer-files',user_a::text || '/' || file_a::text || '/a-private.txt',user_a::text,'{"size":10}'::jsonb),
+         (object_b,'vallytech-customer-files',user_b::text || '/' || file_b::text || '/b-private.txt',user_b::text,'{"size":10}'::jsonb);
 
   -- Customer A can see only A's private records.
   execute 'set local role authenticated';
@@ -72,6 +72,8 @@ begin
   if visible_count <> 0 then raise exception 'FAIL: customer A deleted customer B file'; end if;
   select count(*) into visible_count from public.folders where id = folder_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B folder'; end if;
+  select public.vallytech_storage_usage_bytes() into visible_count;
+  if visible_count <> 10 then raise exception 'FAIL: customer A quota usage is %, expected 10 bytes', visible_count; end if;
   select count(*) into visible_count from storage.objects where bucket_id='vallytech-customer-files';
   if visible_count <> 1 then raise exception 'FAIL: customer A sees % storage objects, expected exactly 1', visible_count; end if;
   select count(*) into visible_count from storage.objects where id=object_b;
@@ -105,6 +107,8 @@ begin
   if visible_count <> 0 then raise exception 'FAIL: customer B deleted customer A file'; end if;
   select count(*) into visible_count from public.folders where id = folder_a;
   if visible_count <> 0 then raise exception 'FAIL: customer B can read customer A folder'; end if;
+  select public.vallytech_storage_usage_bytes() into visible_count;
+  if visible_count <> 10 then raise exception 'FAIL: customer B quota usage is %, expected 10 bytes', visible_count; end if;
   select count(*) into visible_count from storage.objects where bucket_id='vallytech-customer-files';
   if visible_count <> 1 then raise exception 'FAIL: customer B sees % storage objects, expected exactly 1', visible_count; end if;
   select count(*) into visible_count from storage.objects where id=object_a;
