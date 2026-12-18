@@ -20,6 +20,9 @@ test("Cloud storage quota is checked by Storage RLS and serialized per customer"
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /1073741824/);
   assert.match(migration, /create policy vt_storage_insert_own/i);
+  assert.match(migration, /create policy vt_storage_update_own/i);
+  assert.match(migration, /file_shares_insert_owner/i);
+  assert.match(migration, /permission = 'viewer'/i);
   assert.match(migration, /storage\.objects/i);
   assert.match(migration, /grant execute .*authenticated/i);
 });
