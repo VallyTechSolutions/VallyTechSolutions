@@ -36,6 +36,13 @@ jobs:
           test -s cloud/index.html
           test -s cloud/cloud.css
           test -s cloud/cloud.js
+          test -s cloud/docs/BACKUP-AND-RECOVERY.md
+          test -s cloud/docs/AUTH-CONFIGURATION.md
+          test -s cloud/tests/two-customer-isolation.sql
+          grep -q "rollback;" cloud/tests/two-customer-isolation.sql
+          grep -q "file_versions" cloud/tests/two-customer-isolation.sql
+          grep -q "Additional Redirect URLs" cloud/docs/AUTH-CONFIGURATION.md
+          grep -q "Storage objects" cloud/docs/BACKUP-AND-RECOVERY.md
           grep -q 'href="/cloud/"' products.html
           grep -q 'vallytech-customer-files' cloud/cloud.js
           grep -q "from('file_versions')" cloud/cloud.js
