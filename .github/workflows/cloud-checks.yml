@@ -14,6 +14,7 @@ on:
       - "cloud/**"
       - ".github/workflows/cloud-checks.yml"
       - "products.html"
+      - "supabase/**"
 
 permissions:
   contents: read
@@ -37,5 +38,7 @@ jobs:
           test -s cloud/cloud.js
           grep -q 'href="/cloud/"' products.html
           grep -q 'vallytech-customer-files' cloud/cloud.js
+          grep -q "from('file_versions')" cloud/cloud.js
+          grep -q 'Version history' cloud/cloud.js
           grep -q 'app_metadata' supabase/functions/owner-bootstrap/index.ts
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
