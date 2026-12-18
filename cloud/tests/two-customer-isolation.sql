@@ -44,7 +44,7 @@ begin
          (user_b, file_b, 1, user_b::text || '/' || file_b::text || '/v1.txt', 1, user_b);
 
   -- Customer A can see only A's private records.
-  execute 'set local role authenticated';
+  perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', user_a, 'role', 'authenticated')::text, true);
 
@@ -56,9 +56,15 @@ begin
   if visible_count <> 1 then raise exception 'FAIL: customer A sees % versions, expected exactly 1', visible_count; end if;
   select count(*) into visible_count from public.files where id = file_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B file'; end if;
+  update public.files set name = 'unauthorized-change.txt' where id = file_b;
+  get diagnostics visible_count = row_count;
+  if visible_count <> 0 then raise exception 'FAIL: customer A changed customer B file'; end if;
+  delete from public.files where id = file_b;
+  get diagnostics visible_count = row_count;
+  if visible_count <> 0 then raise exception 'FAIL: customer A deleted customer B file'; end if;
   select count(*) into visible_count from public.folders where id = folder_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B folder'; end if;
-  reset role;
+  perform set_config('role', 'postgres', true);
 
   -- Customer B can see only B's private records.
   execute 'set local role authenticated';
@@ -73,6 +79,12 @@ begin
   if visible_count <> 1 then raise exception 'FAIL: customer B sees % versions, expected exactly 1', visible_count; end if;
   select count(*) into visible_count from public.files where id = file_a;
   if visible_count <> 0 then raise exception 'FAIL: customer B can read customer A file'; end if;
+  update public.files set name = 'unauthorized-change.txt' where id = file_a;
+  get diagnostics visible_count = row_count;
+  if visible_count <> 0 then raise exception 'FAIL: customer B changed customer A file'; end if;
+  delete from public.files where id = file_a;
+  get diagnostics visible_count = row_count;
+  if visible_count <> 0 then raise exception 'FAIL: customer B deleted customer A file'; end if;
   select count(*) into visible_count from public.folders where id = folder_a;
   if visible_count <> 0 then raise exception 'FAIL: customer B can read customer A folder'; end if;
   reset role;
