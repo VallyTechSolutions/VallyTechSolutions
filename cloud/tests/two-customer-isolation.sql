@@ -52,7 +52,7 @@ begin
          (object_b,'vallytech-customer-files',user_b::text || '/' || file_b::text || '/b-private.txt',user_b::text);
 
   -- Customer A can see only A's private records.
-  perform set_config('role', 'authenticated', true);
+  execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', user_a, 'role', 'authenticated')::text, true);
 
@@ -82,7 +82,7 @@ begin
   exception when insufficient_privilege then denied := true;
   end;
   if not denied then raise exception 'FAIL: customer A inserted an object into customer B storage path'; end if;
-  perform set_config('role', 'none', true);
+  execute 'reset role';
 
   -- Customer B can see only B's private records.
   execute 'set local role authenticated';
@@ -116,7 +116,7 @@ begin
   exception when insufficient_privilege then denied := true;
   end;
   if not denied then raise exception 'FAIL: customer B inserted an object into customer A storage path'; end if;
-  reset role;
+  execute 'reset role';
 
   raise notice 'PASS: unshared folders, files, versions and Storage object metadata are isolated in both directions.';
 end $$;
