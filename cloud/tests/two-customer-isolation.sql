@@ -85,6 +85,12 @@ begin
   exception when insufficient_privilege then denied := true;
   end;
   if not denied then raise exception 'FAIL: customer A exceeded the 1 GiB storage allowance'; end if;
+  denied := false;
+  begin
+    update storage.objects set metadata='{"size":1073741824}'::jsonb where id=object_a;
+  exception when insufficient_privilege then denied := true;
+  end;
+  if not denied then raise exception 'FAIL: customer A exceeded the 1 GiB allowance through a Storage object update'; end if;
   begin
     insert into storage.objects(id,bucket_id,name,owner_id)
     values (gen_random_uuid(),'vallytech-customer-files',user_b::text || '/unauthorized.txt',user_a::text);
