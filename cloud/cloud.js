@@ -155,6 +155,7 @@
         const current=restoredVersions.find(v=>v.version_number===Number(item.current_version))||restoredVersions[restoredVersions.length-1];
         const {error:fileError}=await s.from('files').insert({id:fileId,owner_id:user.id,name:String(item.name||'Recovered file').slice(0,255),folder_id:folderMap.get(item.folder_id)||null,storage_path:current.storage_path,mime_type:item.mime_type||'application/octet-stream',size_bytes:current.size_bytes});
         if(fileError)throw new Error('Could not restore file metadata: '+fileError.message);
+        // Track the file immediately so a later version-row failure also rolls it back.
         createdFileIds.push(fileId);
         for(const version of restoredVersions){
           const {error}=await s.from('file_versions').insert({owner_id:user.id,file_id:fileId,version_number:version.version_number,storage_path:version.storage_path,size_bytes:version.size_bytes,created_by:user.id});
