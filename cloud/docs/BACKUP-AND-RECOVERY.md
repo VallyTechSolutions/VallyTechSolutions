@@ -1,6 +1,6 @@
 # VallyTech Cloud backup and recovery runbook
 
-**Status: customer-scoped browser recovery controls are being added; platform-wide database and Storage backup/restore remain unverified.**
+**Status: customer-scoped browser recovery controls are live; a real export/restore round trip and platform-wide database and Storage backup/restore remain unverified.**
 
 Project: `vallytech-cloud` (`ygwukwgwejjbfajtkjix`)  
 Bucket: `vallytech-customer-files` (private)  
