@@ -34,20 +34,33 @@
     msg('ownerMessage','Owner access verified by the server. Your BizAssist and VallyTech Cloud workspaces remain separate.');
   }
   async function load(){
-    const [{data:folders,error:a},{data:files,error:b}]=await Promise.all([
+    const {data:{user}}=await s.auth.getUser();
+    if(!user)return;
+    const [{data:folders,error:a},{data:files,error:b},{data:shares,error:c}]=await Promise.all([
       s.from('folders').select('id,name').order('name'),
-      s.from('files').select('id,name,size_bytes,storage_path,updated_at').order('created_at',{ascending:false})
+      s.from('files').select('id,owner_id,name,size_bytes,storage_path,updated_at').order('created_at',{ascending:false}),
+      s.from('file_shares').select('id,file_id,owner_id,shared_with_user_id,permission')
     ]);
     const list=$('fileList');list.replaceChildren();
-    if(a||b){msg('driveMessage',(a||b).message);return}
+    if(a||b||c){msg('driveMessage',(a||b||c).message);return}
+    const {data:usage,error:usageError}=await s.rpc('vallytech_storage_usage_bytes');
+    if(!usageError){const used=Number(usage)||0;msg('storageUsage',(used/1073741824).toFixed(2)+' GB of 1.00 GB used · '+Math.max(0,1073741824-used).toLocaleString()+' bytes remaining');}
+    else msg('storageUsage','Storage allowance: 1 GB per account · usage display will appear after the quota update is active.');
     for(const f of folders||[]){const row=document.createElement('div');row.className='file-row';row.textContent='📁 '+f.name;list.append(row)}
     for(const f of files||[]){
-      const row=document.createElement('div'),label=document.createElement('div'),small=document.createElement('small'),actions=document.createElement('div'),button=document.createElement('button'),history=document.createElement('button'),replace=document.createElement('button'),picker=document.createElement('input');
-      row.className='file-row';label.textContent='📄 '+f.name;small.textContent=(f.size_bytes||0).toLocaleString()+' bytes';label.append(small);
-      button.textContent='Download';button.onclick=()=>downloadPath(f.storage_path,f.name);
-      history.textContent='History';history.className='secondary';history.onclick=()=>showHistory(f,row);
-      replace.textContent='Replace';replace.className='secondary';picker.type='file';picker.hidden=true;picker.onchange=()=>{if(picker.files[0])replaceFile(f,picker.files[0]);picker.value=''};
-      replace.onclick=()=>picker.click();actions.className='file-actions';actions.append(button,history,replace,picker);row.append(label,actions);list.append(row);
+      const row=document.createElement('div'),label=document.createElement('div'),small=document.createElement('small'),actions=document.createElement('div'),button=document.createElement('button');
+      const owned=f.owner_id===user.id,recipientShares=(shares||[]).filter(share=>share.file_id===f.id&&share.owner_id===user.id);
+      row.className='file-row';label.textContent=(owned?'📄 ':'↗ ')+f.name;small.textContent=(f.size_bytes||0).toLocaleString()+' bytes'+(owned?'':' · Shared with you');label.append(small);
+      button.textContent='Download';button.onclick=()=>downloadPath(f.storage_path,f.name);actions.className='file-actions';actions.append(button);
+      if(owned){
+        const history=document.createElement('button'),replace=document.createElement('button'),picker=document.createElement('input'),share=document.createElement('button');
+        history.textContent='History';history.className='secondary';history.onclick=()=>showHistory(f,row);
+        replace.textContent='Replace';replace.className='secondary';picker.type='file';picker.hidden=true;picker.onchange=()=>{if(picker.files[0])replaceFile(f,picker.files[0]);picker.value=''};replace.onclick=()=>picker.click();
+        share.textContent='Share';share.className='secondary';share.onclick=async()=>{const email=prompt('Share this file with the email address of an existing, confirmed VallyTech Cloud customer:');if(!email)return;share.disabled=true;const {data,error}=await s.functions.invoke('share-file',{body:{fileId:f.id,email}});share.disabled=false;if(error||!data?.ok){msg('driveMessage',error?.message||data?.error||'The file could not be shared.');return}msg('driveMessage','File shared privately with '+email.trim()+'.');load()};
+        actions.append(history,replace,picker,share);
+        for(const existing of recipientShares){const revoke=document.createElement('button');revoke.textContent='Revoke access';revoke.className='secondary';revoke.onclick=async()=>{if(!confirm('Remove this customer’s access to '+f.name+'?'))return;const {error}=await s.from('file_shares').delete().eq('id',existing.id);if(error)msg('driveMessage','Could not revoke access: '+error.message);else{msg('driveMessage','File access revoked.');load()}};actions.append(revoke)}
+      }
+      row.append(label,actions);list.append(row);
     }
     if(!list.children.length)list.innerHTML='<p class="notice">Your workspace is ready. Create a folder or upload your first file.</p>';
   }
