@@ -86,7 +86,7 @@
       recoveryStatus('Preparing your private recovery package…');
       const [{data:folders,error:folderError},{data:files,error:fileError}]=await Promise.all([
         s.from('folders').select('id,name,parent_id,created_at').order('created_at'),
-        s.from('files').select('id,name,folder_id,mime_type,size_bytes,storage_path,created_at,updated_at').order('created_at')
+        s.from('files').select('id,name,folder_id,mime_type,size_bytes,storage_path,created_at,updated_at').eq('owner_id',user.id).order('created_at')
       ]);
       if(folderError||fileError)throw new Error((folderError||fileError).message);
       const {data:versions,error:versionError}=await s.from('file_versions').select('id,file_id,version_number,size_bytes,storage_path,created_at,created_by').order('version_number');
@@ -127,17 +127,19 @@
       recoveryStatus('Reading recovery package…');
       const zip=await JSZip.loadAsync(file),manifestEntry=zip.file('manifest.json');if(!manifestEntry)throw new Error('The ZIP does not contain a recovery manifest.');
       const manifest=JSON.parse(await manifestEntry.async('string'));
-      if(manifest.format!==RECOVERY_FORMAT||manifest.version!==RECOVERY_VERSION||!Array.isArray(manifest.folders)||!Array.isArray(manifest.files))throw new Error('Unsupported or invalid VallyTech Cloud recovery package.');
+      if(manifest.format!==RECOVERY_FORMAT||manifest.version!==RECOVERY_VERSION||!Array.isArray(manifest.folders)||!Array.isArray(manifest.files)||manifest.folders.length>10000||manifest.files.length>10000)throw new Error('Unsupported or invalid VallyTech Cloud recovery package.');
       const folderMap=new Map();
       for(const folder of manifest.folders){
-        const id=crypto.randomUUID(),parent_id=folder.parent_id?folderMap.get(folder.parent_id)||null:null;
-        const {error}=await s.from('folders').insert({id,owner_id:user.id,name:String(folder.name||'Recovered folder').slice(0,120),parent_id});
+        const id=crypto.randomUUID();
+        const {error}=await s.from('folders').insert({id,owner_id:user.id,name:String(folder.name||'Recovered folder').slice(0,120),parent_id:null});
         if(error)throw new Error('Could not restore folder: '+error.message);
         folderMap.set(folder.id,id);createdFolderIds.push(id);
       }
+      for(const folder of manifest.folders){if(folder.parent_id&&folderMap.has(folder.parent_id)){const {error}=await s.from('folders').update({parent_id:folderMap.get(folder.parent_id)}).eq('id',folderMap.get(folder.id));if(error)throw new Error('Could not restore folder hierarchy: '+error.message)}}
       for(const item of manifest.files){
         if(!Array.isArray(item.versions)||!item.versions.length)throw new Error('A file entry has no recoverable versions.');
         const fileId=crypto.randomUUID(),restoredVersions=[];
+        if(item.versions.length>1000)throw new Error('A file has too many saved versions to restore safely.');
         for(const version of item.versions){
           const entry=zip.file(version.archive_path);if(!entry)throw new Error('Missing file data in recovery package: '+version.archive_path);
           const blob=await entry.async('blob');if(blob.size>52428800)throw new Error('A recovered file exceeds the 50 MB per-file limit.');
@@ -156,7 +158,7 @@
           if(error)throw new Error('Could not restore file version: '+error.message);
         }
       }
-      recoveryStatus('Restore complete. '+createdFolderIds.length+' folders and '+createdFileIds.length+' files restored; original workspace files were left untouched.');
+      recoveryStatus('Restore complete. '+createdFolderIds.length+' folders and '+createdFileIds.length+' files restored; original workspace files were left untouched. Shared files are not included in customer recovery packages.');
       await load();
     }catch(error){
       for(const id of createdFileIds)await s.from('files').delete().eq('id',id);
