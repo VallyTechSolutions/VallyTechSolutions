@@ -102,6 +102,7 @@
           recoveryStatus('Backing up '+file.name+' · version '+v.version_number+'…');
           const {data,error}=await s.storage.from('vallytech-customer-files').download(v.storage_path);
           if(error)throw new Error('Could not back up '+file.name+': '+error.message);
+          if(data.size>52428800)throw new Error('A saved version of '+file.name+' exceeds the 50 MB recovery limit and was not exported.');
           total+=data.size;if(total>500*1024*1024)throw new Error('Recovery package exceeds the 500 MB browser export limit. Back up smaller groups of files.');
           const archivePath='objects/'+String(++index).padStart(6,'0')+'.bin';
           objects.file(archivePath,data);
@@ -128,6 +129,8 @@
       const zip=await JSZip.loadAsync(file),manifestEntry=zip.file('manifest.json');if(!manifestEntry)throw new Error('The ZIP does not contain a recovery manifest.');
       const manifest=JSON.parse(await manifestEntry.async('string'));
       if(manifest.format!==RECOVERY_FORMAT||manifest.version!==RECOVERY_VERSION||!Array.isArray(manifest.folders)||!Array.isArray(manifest.files)||manifest.folders.length>10000||manifest.files.length>10000)throw new Error('Unsupported or invalid VallyTech Cloud recovery package.');
+      const folderIds=new Set();for(const folder of manifest.folders){if(!folder||typeof folder.id!=='string'||folderIds.has(folder.id)||typeof folder.name!=='string')throw new Error('The recovery package contains an invalid or duplicate folder entry.');folderIds.add(folder.id)}
+      for(const item of manifest.files){if(!item||typeof item.name!=='string'||(item.folder_id&&!folderIds.has(item.folder_id))||!Array.isArray(item.versions)||!item.versions.length||item.versions.length>1000)throw new Error('The recovery package contains an invalid file or folder reference.');const numbers=new Set();for(const version of item.versions){if(!version||!Number.isInteger(Number(version.version_number))||Number(version.version_number)<1||numbers.has(Number(version.version_number))||typeof version.archive_path!=='string'||!zip.file(version.archive_path))throw new Error('The recovery package contains an invalid or duplicate saved version.');numbers.add(Number(version.version_number))}}
       let restoredBytes=0;const folderMap=new Map();
       for(const folder of manifest.folders){
         const id=crypto.randomUUID();
