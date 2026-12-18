@@ -131,3 +131,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .website-builder-product h3{font-size:clamp(1.4rem,3vw,2rem);margin:.5rem 0}
 .website-builder-product p{max-width:700px;color:#c3d3e5;line-height:1.65}
 @media(max-width:760px){.website-builder-feature{grid-template-columns:1fr;gap:1.5rem;padding:3.5rem 6vw}.website-builder-visual{min-height:260px}.website-builder-product{align-items:flex-start;flex-direction:column;padding:1.4rem}}
+
+
+/* VallyTech Cloud first-screen homepage callout */
+.cloud-hero-callout{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:24px 0 18px;padding:16px 18px;border:1px solid rgba(255,210,45,.55);border-left:4px solid #ffd22d;border-radius:14px;background:linear-gradient(110deg,rgba(255,210,45,.13),rgba(255,255,255,.035));max-width:440px;position:relative;z-index:2}
+.cloud-hero-callout strong{font-size:clamp(1.35rem,3vw,1.8rem);color:#fff}
+.cloud-hero-callout>span:not(.cloud-hero-label){font-size:.92rem;color:rgba(255,255,255,.78)}
+.cloud-hero-label{font-size:.68rem;letter-spacing:.13em;font-weight:800;color:#ffd22d}
+.cloud-hero-callout .button{margin-top:5px}
