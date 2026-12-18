@@ -27,8 +27,9 @@ Run from a trusted computer with Docker and the Supabase CLI installed. Use a se
 
 ```sh
 umask 077
-mkdir -p "$HOME/vallytech-cloud-backups/$(date -u +%Y%m%dT%H%M%SZ)"
-cd "$HOME/vallytech-cloud-backups/$(ls -1 | tail -n 1)"
+BACKUP_DIR="$HOME/vallytech-cloud-backups/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$BACKUP_DIR"
+cd "$BACKUP_DIR"
 supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
 supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
 supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --use-copy --data-only
@@ -38,8 +39,22 @@ Set `SUPABASE_DB_URL` only in the current shell session from the password manage
 
 3. Download **every object** in the private bucket `vallytech-customer-files` using Supabase Dashboard → Storage or the Supabase Storage CLI. Preserve the complete object paths (the user UUID / file UUID / object name hierarchy). Compare the downloaded object count and total bytes against the Storage bucket listing before marking the backup complete.
 4. Save a configuration inventory alongside the backup: project ref and region, bucket name/privacy/50 MiB limit, migration list, Edge Function source/version, Auth Site URL and allowed redirect URLs, and required secret *names*. Do not include secret values.
-5. Generate SHA-256 checksums for all backup files and keep a manifest.
-6. Encrypt the complete backup directory before it leaves the trusted computer (for example with age using a recipient key whose private key is stored separately). Keep at least one encrypted copy on an owner-controlled external drive or other independent storage location. Do not use this public GitHub repository as a customer backup destination.
+5. Generate a SHA-256 manifest after the SQL dumps and Storage download are complete:
+
+```sh
+find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+6. Create an encrypted archive before it leaves the trusted computer. With age installed and the owner's public recipient key available:
+
+```sh
+cd ..
+tar -czf - "$(basename "$BACKUP_DIR")" | age -r "$AGE_RECIPIENT" -o "$(basename "$BACKUP_DIR").tar.gz.age"
+```
+
+Keep the age private identity key separately from the encrypted archive. Keep at least one encrypted copy on an owner-controlled external drive or other independent storage location. Do not use this public GitHub repository as a customer backup destination.
+
 7. Keep at least two dated backup sets on separate physical media/locations. Record backup date, object count, byte total and checksum verification.
 
 A backup is **not complete** if it contains only the SQL dumps, or if Storage objects are missing, or if it is not encrypted and stored separately from the project.
