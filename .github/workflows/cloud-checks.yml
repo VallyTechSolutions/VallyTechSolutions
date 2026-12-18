@@ -41,6 +41,9 @@ jobs:
           test -s cloud/docs/BACKUP-AND-RECOVERY.md
           test -s cloud/docs/AUTH-CONFIGURATION.md
           test -s cloud/tests/two-customer-isolation.sql
+          test -s cloud/tests/customer-sharing-and-quota.test.js
+          test -s supabase/functions/share-file/index.ts
+          test -s supabase/migrations/20261218145000_add_customer_sharing_and_storage_quota.sql
           grep -q "rollback;" cloud/tests/two-customer-isolation.sql
           grep -q "file_versions" cloud/tests/two-customer-isolation.sql
           grep -q "Additional Redirect URLs" cloud/docs/AUTH-CONFIGURATION.md
@@ -61,4 +64,11 @@ jobs:
           grep -q "data.role!=='owner'" cloud/cloud.js
           grep -q 'OWNER_EMAIL' supabase/functions/owner-bootstrap/index.ts
           grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
-          ! grep -q "secure sharing" cloud/index.html
+          grep -q "Files can be shared privately" cloud/index.html
+          grep -q "vallytech_storage_usage_bytes" cloud/cloud.js
+          grep -q "share-file" cloud/cloud.js
+          grep -q "1 GB" cloud/index.html
+          grep -q "file_shares" supabase/functions/share-file/index.ts
+          grep -q "pg_advisory_xact_lock" supabase/migrations/20261218145000_add_customer_sharing_and_storage_quota.sql
+          node --test cloud/tests/customer-sharing-and-quota.test.js
+          ! grep -q "Customer-to-customer sharing and storage quotas are not yet available" cloud/index.html
