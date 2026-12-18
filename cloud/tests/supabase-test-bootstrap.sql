@@ -61,7 +61,8 @@ create table public.files (
   size_bytes bigint,
   checksum_sha256 text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique(owner_id,id)
 );
 
 create table public.file_versions (
