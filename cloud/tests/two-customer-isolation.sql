@@ -78,6 +78,13 @@ begin
   if visible_count <> 1 then raise exception 'FAIL: customer A sees % storage objects, expected exactly 1', visible_count; end if;
   select count(*) into visible_count from storage.objects where id=object_b;
   if visible_count <> 0 then raise exception 'FAIL: customer A can read customer B storage object'; end if;
+  denied := false;
+  begin
+    insert into storage.objects(id,bucket_id,name,owner_id,metadata)
+    values (gen_random_uuid(),'vallytech-customer-files',user_a::text || '/over-quota.bin',user_a::text,'{"size":1073741824}'::jsonb);
+  exception when insufficient_privilege then denied := true;
+  end;
+  if not denied then raise exception 'FAIL: customer A exceeded the 1 GiB storage allowance'; end if;
   begin
     insert into storage.objects(id,bucket_id,name,owner_id)
     values (gen_random_uuid(),'vallytech-customer-files',user_b::text || '/unauthorized.txt',user_a::text);
