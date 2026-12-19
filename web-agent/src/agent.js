@@ -16,7 +16,7 @@ function isPublicAddress(address) {
   return false;
 }
 
-export async function validatePublicUrl(input, allowedDomains = []) {
+export async function validatePublicUrl(input, allowedDomains = [], resolveHost = lookup) {
   let url;
   try { url = new URL(input); } catch { throw new Error('Enter a valid website URL.'); }
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS websites are supported.');
@@ -28,7 +28,7 @@ export async function validatePublicUrl(input, allowedDomains = []) {
   if (allowedDomains.length && !allowedDomains.some(domain => host === domain || host.endsWith('.' + domain))) {
     throw new Error('This website is outside the configured domain allowlist.');
   }
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true, verbatim: true });
+  const addresses = isIP(host) ? [{ address: host }] : await resolveHost(host, { all: true, verbatim: true });
   if (!addresses.length || addresses.some(record => !isPublicAddress(record.address))) {
     throw new Error('The website resolves to a non-public network address and was blocked.');
   }
