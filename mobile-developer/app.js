@@ -198,23 +198,37 @@ async function generateProject() {
   $('runMode').textContent = 'Generating…';
   showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 120-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
   try {
-    const data = await api('/api/generate', {
-      method:'POST',
-      signal: AbortSignal.timeout(120000),
-      body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})
-    });
-    if (!data.files || typeof data.files !== 'object' || !data.files['App.tsx'] || !data.files['package.json']) {
-      throw new Error('The AI response did not contain a complete Expo project (App.tsx and package.json are required). Please retry.');
-    }
-    nativeFiles = data.files;
-    current = 'App.tsx';
-    $('projectTitle').textContent = idea.slice(0,36);
-    $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
-    showFile();
-    $('changeRequest').value = '';
-    $('runMode').textContent = 'Apply AI change';
-    let cloudSaveMessage = 'Generated files are ready. Use Save project to store them in your private cloud workspace.';
-    try {
+    const requestedChange = $('changeRequest').value.trim();
+    const stages = currentProjectId || requestedChange
+      ? [{label:'Applying your requested change',instruction:requestedChange || 'Make one focused improvement to the existing Expo app. Return only changed files.'}]
+      : [
+          {label:'Building the Expo foundation',instruction:'STAGE 1 OF 2. Generate ONLY App.tsx and package.json. App.tsx must be a complete, polished, working Expo React Native app implementing the user's brief. Keep the code concise. package.json must be valid and runnable. Return exactly these two files in the JSON files object. Do not generate README, app.json, tsconfig or any other files in this stage.'},
+          {label:'Preparing project setup files',instruction:'STAGE 2 OF 2. The working App.tsx and package.json already exist. Generate ONLY app.json, tsconfig.json and README.md with valid Expo setup and run instructions. Do not repeat or modify App.tsx or package.json. Return exactly these three files in the JSON files object.'}
+        ];
+    let cloudSaveMessage = 'Cloud saving has not yet been verified.';
+    for (let stageIndex=0; stageIndex<stages.length; stageIndex++) {
+      const stage = stages[stageIndex];
+      $('runMode').textContent = stage.label + '…';
+      showResult(stage.label, 'This is a separate short AI request. Each completed stage is saved to your private workspace before the next stage begins.');
+      const data = await api('/api/generate', {
+        method:'POST',
+        signal: AbortSignal.timeout(80000),
+        body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:stage.instruction})
+      });
+      if (!data.files || typeof data.files !== 'object' || !Object.keys(data.files).length) {
+        throw new Error('The AI returned no project files for ' + stage.label.toLowerCase() + '. Earlier completed stages are preserved.');
+      }
+      if (stageIndex===0 && !requestedChange && (!data.files['App.tsx'] || !data.files['package.json'])) {
+        throw new Error('The foundation stage did not return both App.tsx and package.json. No incomplete project was saved.');
+      }
+      nativeFiles = {...nativeFiles,...data.files};
+      if (!nativeFiles['App.tsx'] || !nativeFiles['package.json']) {
+        throw new Error('The project foundation is incomplete. Please retry this stage.');
+      }
+      current = 'App.tsx';
+      $('projectTitle').textContent = idea.slice(0,36);
+      $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
+      showFile();
       const projectName = idea.slice(0,100) || 'Untitled mobile project';
       const savePath = currentProjectId ? '/api/projects/' + currentProjectId : '/api/projects';
       const saved = await api(savePath, {method:currentProjectId ? 'PUT' : 'POST',body:JSON.stringify({name:projectName,files:nativeFiles})});
@@ -222,16 +236,16 @@ async function generateProject() {
       $('projectTitle').textContent = saved.project.name;
       $('exportProject').hidden = false;
       $('editorStatus').textContent = 'Saved to your account';
+      cloudSaveMessage = 'Stage ' + (stageIndex+1) + ' was saved to your private cloud workspace.';
       await loadProjects();
-      cloudSaveMessage = 'The generated project was also saved to your private cloud account and is available in Saved projects. Native build and device testing remain separate release checks.';
-    } catch (saveError) {
-      cloudSaveMessage = 'AI generation succeeded, but automatic cloud saving could not complete: ' + saveError.message + ' Your generated files remain in the editor; use Save project to retry.';
     }
-    showResult('AI project generated', 'The AI model returned ' + Object.keys(nativeFiles).length + ' validated project files, including App.tsx and package.json. ' + cloudSaveMessage);
+    $('changeRequest').value = '';
+    $('runMode').textContent = 'Apply AI change';
+    showResult('AI project generated and saved', Object.keys(nativeFiles).length + ' validated files are now saved in your private cloud workspace. ' + cloudSaveMessage + ' Native build and device testing remain separate release checks.');
   } catch (error) {
     const message = error.name === 'TimeoutError' || error.name === 'AbortError'
-      ? 'The AI model did not finish within 120 seconds. Your starter project is unchanged. Please retry once; if it repeats, the provider is unavailable rather than the workspace being stuck.'
-      : error.message;
+      ? 'This generation stage exceeded its 80-second request window. Any earlier completed stage remains saved in your private cloud workspace. Retry to continue without losing that work.'
+      : error.message + (currentProjectId ? ' Your last completed stage remains saved in your private cloud workspace.' : '');
     showResult('Generation could not complete', message);
   } finally {
     $('runMode').disabled = false;
