@@ -208,13 +208,26 @@ async function generateProject() {
     }
     nativeFiles = data.files;
     current = 'App.tsx';
-    currentProjectId = null;
     $('projectTitle').textContent = idea.slice(0,36);
     $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
     showFile();
     $('changeRequest').value = '';
     $('runMode').textContent = 'Apply AI change';
-    showResult('AI project generated', 'The AI model returned ' + Object.keys(nativeFiles).length + ' validated project files, including App.tsx and package.json. Review the files, then save the project to your private account. Native build and device testing remain separate release checks.');
+    let cloudSaveMessage = 'Generated files are ready. Use Save project to store them in your private cloud workspace.';
+    try {
+      const projectName = idea.slice(0,100) || 'Untitled mobile project';
+      const savePath = currentProjectId ? '/api/projects/' + currentProjectId : '/api/projects';
+      const saved = await api(savePath, {method:currentProjectId ? 'PUT' : 'POST',body:JSON.stringify({name:projectName,files:nativeFiles})});
+      currentProjectId = saved.project.id;
+      $('projectTitle').textContent = saved.project.name;
+      $('exportProject').hidden = false;
+      $('editorStatus').textContent = 'Saved to your account';
+      await loadProjects();
+      cloudSaveMessage = 'The generated project was also saved to your private cloud account and is available in Saved projects. Native build and device testing remain separate release checks.';
+    } catch (saveError) {
+      cloudSaveMessage = 'AI generation succeeded, but automatic cloud saving could not complete: ' + saveError.message + ' Your generated files remain in the editor; use Save project to retry.';
+    }
+    showResult('AI project generated', 'The AI model returned ' + Object.keys(nativeFiles).length + ' validated project files, including App.tsx and package.json. ' + cloudSaveMessage);
   } catch (error) {
     const message = error.name === 'TimeoutError' || error.name === 'AbortError'
       ? 'The AI model did not finish within 70 seconds. Your starter project is unchanged. Please retry once; if it repeats, the provider is unavailable rather than the workspace being stuck.'
