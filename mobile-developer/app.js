@@ -92,11 +92,27 @@ function showResult(title, body) {
 function setMode(next) {
   mode = next;
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-  $('runMode').textContent = {build:'Generate app with AI',debug:'Run project checks',explain:'Explain this file',review:'Review project',preview:'Open safe preview'}[mode];
+  $('runMode').textContent = {build:'Generate app with AI',debug:'Run AI debugging analysis',explain:'Explain this file with AI',review:'Run AI code review',preview:'Open safe preview'}[mode];
   $('modeHint').textContent = hints[mode];
 }
 function diagnostics() {
   return nativeFiles ? window.MobileProjectChecks.analyzeNative(nativeFiles) : window.MobileProjectChecks.analyze(files);
+}
+async function runAIAssistance(selectedMode) {
+  if (!API_BASE) return showResult('AI service unavailable', 'The independent Mobile Developer API is not configured.');
+  if (!signedInUser) return showResult('Sign in required', 'Sign in to use AI Explain, Debug and Review.');
+  persistCurrentEditor();
+  $('runMode').disabled = true;
+  $('runMode').textContent = 'Analysing…';
+  try {
+    const data = await api('/api/assist', {method:'POST',body:JSON.stringify({mode:selectedMode,filename:current,source:activeFiles()[current],projectSummary:$('idea').value.trim()})});
+    const titles = {explain:'AI file explanation',debug:'AI debugging analysis',review:'AI code review'};
+    showResult(titles[selectedMode], data.result + '\\n\\nNote: This is AI-assisted source analysis, not a substitute for running dependency checks, tests, or a native device build.');
+  } catch (error) { showResult('AI assistance could not complete', error.message); }
+  finally {
+    $('runMode').disabled = false;
+    $('runMode').textContent = {build:'Generate app with AI',debug:'Run AI debugging analysis',explain:'Explain this file with AI',review:'Run AI code review',preview:'Open safe preview'}[mode];
+  }
 }
 function openPreview() {
   if (nativeFiles) {
@@ -206,16 +222,7 @@ $('codeEditor').addEventListener('input', () => {
 $('runMode').addEventListener('click', async () => {
   persistCurrentEditor();
   if (mode === 'build') return generateProject();
-  if (mode === 'debug' || mode === 'review') {
-    const result = diagnostics();
-    const lines = [result.summary, ...result.issues.map(x => 'ERROR: ' + x), ...result.warnings.map(x => 'WARNING: ' + x)];
-    lines.push(nativeFiles ? 'These checks inspect project structure only. Run the native dependency and build pipeline before release.' : 'These are structural browser-side checks, not a native Android/iOS build.');
-    return showResult(mode === 'debug' ? 'Project diagnostics' : 'Project review', lines.join('\n'));
-  }
-  if (mode === 'explain') {
-    const descriptions = {'App.tsx':'The React Native application screen and interaction entry point.','package.json':'The project manifest and dependency declarations.','README.md':'Setup, development and project documentation.',html:'HTML defines the screen structure and content.',css:'CSS controls layout, spacing, colours and responsive behaviour.',js:'JavaScript adds behaviour and interaction.'};
-    return showResult('File overview', (descriptions[current] || 'Project source file.') + '\nSelected file length: ' + activeFiles()[current].length + ' characters. AI code-aware explanations will use the server model when that route is implemented.');
-  }
+  if (mode === 'debug' || mode === 'review' || mode === 'explain') return runAIAssistance(mode);
   if (mode === 'preview') {
     const result = diagnostics();
     if (!result.ok) return showResult('Preview blocked by structural errors', result.issues.join('\n'));
