@@ -157,12 +157,31 @@ app.post("/v1/identity/assert", async (req, res) => {
 
 app.get("/health", async (_req, res) => {
   let database = false;
-  try { if (pool) { await pool.query("SELECT 1"); database = true; } } catch {}
-  res.status(database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 && identityIssuer ? 200 : 503).json({
+  let databaseErrorCode = null;
+  try {
+    if (pool) {
+      await pool.query("SELECT 1");
+      database = true;
+    }
+  } catch (error) {
+    databaseErrorCode = typeof error.code === "string" ? error.code : "connection_error";
+  }
+  const checks = {
+    databaseConfigured: Boolean(pool),
+    database,
+    serviceToken: Boolean(TOKEN),
+    identitySecret: IDENTITY_SECRET.length >= 32,
+    encryptionKey: ENCRYPTION_KEY.length === 32,
+    identityIssuer: Boolean(identityIssuer)
+  };
+  const ready = Object.values(checks).every(Boolean);
+  if (!ready) console.warn("JV Fish readiness check failed", { checks, databaseErrorCode });
+  res.status(ready ? 200 : 503).json({
     service: "JV Fish",
-    status: database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 && identityIssuer ? "ready" : "configuration_required",
+    status: ready ? "ready" : "configuration_required",
     browserEngine: "Playwright Chromium",
-    database
+    checks,
+    ...(databaseErrorCode ? { databaseErrorCode } : {})
   });
 });
 
