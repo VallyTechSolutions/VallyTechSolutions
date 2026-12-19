@@ -9,7 +9,7 @@ const MAX_FILE_BYTES = 200_000;
 const SESSION_DAYS = 30;
 const COOKIE = 'vtmd_session';
 
-function json(res, status, payload, headers = {}) {
+function send(status, payload, headers = {}) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
   res.end(JSON.stringify(payload));
 }
@@ -128,7 +128,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 
   async function requireUser(req, res) {
     const user = await sessionUser(req);
-    if (!user) json(res, 401, { error: 'Please sign in to continue.' });
+    if (!user) send(401, { error: 'Please sign in to continue.' });
     return user;
   }
 
@@ -165,19 +165,31 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    const origin = req.headers.origin;
+    const allowedOrigin = env.APP_ORIGIN;
+    if (origin && allowedOrigin && origin !== allowedOrigin) return send(403, { error: 'Origin is not allowed.' });
+    const corsHeaders = origin && allowedOrigin === origin ? {
+      'access-control-allow-origin': origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
+      'access-control-allow-headers': 'content-type',
+      'access-control-max-age': '600',
+      'vary': 'Origin'
+    } : {};
+    const send = (status, payload, headers = {}) => send(status, payload, { ...corsHeaders, ...headers });
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', 'access-control-allow-headers': 'content-type' });
+      res.writeHead(204, corsHeaders);
       return res.end();
     }
     try {
-      if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { ok: true, product: 'VallyTech Mobile Developer' });
+      if (url.pathname === '/api/health' && req.method === 'GET') return send(200, { ok: true, product: 'VallyTech Mobile Developer' });
 
       if (url.pathname === '/api/auth/register' && req.method === 'POST') {
         const body = await readBody(req);
         const email = String(body.email || '').trim().toLowerCase();
         const password = body.password;
         if (!validEmail(email) || typeof password !== 'string' || password.length < 12 || password.length > 200) {
-          return json(res, 400, { error: 'Enter a valid email and a password between 12 and 200 characters.' });
+          return send(400, { error: 'Enter a valid email and a password between 12 and 200 characters.' });
         }
         const { salt, hash } = await hashPassword(password);
         let user;
@@ -185,13 +197,13 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
           const created = await pool.query('INSERT INTO users(email,password_salt,password_hash) VALUES($1,$2,$3) RETURNING id,email', [email, salt, hash]);
           user = created.rows[0];
         } catch (error) {
-          if (error.code === '23505') return json(res, 409, { error: 'An account with that email already exists.' });
+          if (error.code === '23505') return send(409, { error: 'An account with that email already exists.' });
           throw error;
         }
         const token = crypto.randomBytes(32).toString('base64url');
         const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
         await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')", [user.id, tokenHash]);
-        return json(res, 201, { user }, { 'set-cookie': COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=' + (SESSION_DAYS * 86400) });
+        return send(201, { user }, { 'set-cookie': COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=' + (SESSION_DAYS * 86400) });
       }
 
       if (url.pathname === '/api/auth/login' && req.method === 'POST') {
@@ -200,30 +212,30 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         const result = await pool.query('SELECT id,email,password_salt,password_hash FROM users WHERE email=$1', [email]);
         const user = result.rows[0];
         if (!user || typeof body.password !== 'string' || !(await verifyPassword(body.password, user.password_salt, user.password_hash))) {
-          return json(res, 401, { error: 'Email or password is incorrect.' });
+          return send(401, { error: 'Email or password is incorrect.' });
         }
         const token = crypto.randomBytes(32).toString('base64url');
         const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
         await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')", [user.id, tokenHash]);
-        return json(res, 200, { user: { id: user.id, email: user.email } }, { 'set-cookie': COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=' + (SESSION_DAYS * 86400) });
+        return send(200, { user: { id: user.id, email: user.email } }, { 'set-cookie': COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=' + (SESSION_DAYS * 86400) });
       }
 
       if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
         const token = parseCookies(req.headers.cookie)[COOKIE];
         if (token) await pool.query('DELETE FROM sessions WHERE token_hash=$1', [crypto.createHash('sha256').update(token).digest('hex')]);
-        return json(res, 200, { ok: true }, { 'set-cookie': COOKIE + '=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0' });
+        return send(200, { ok: true }, { 'set-cookie': COOKIE + '=; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=0' });
       }
 
       if (url.pathname === '/api/auth/me' && req.method === 'GET') {
         const user = await sessionUser(req);
-        return json(res, 200, { user });
+        return send(200, { user });
       }
 
       if (url.pathname === '/api/projects' && req.method === 'GET') {
         const user = await requireUser(req, res);
         if (!user) return;
         const result = await pool.query('SELECT id,name,updated_at FROM projects WHERE owner_id=$1 ORDER BY updated_at DESC', [user.id]);
-        return json(res, 200, { projects: result.rows });
+        return send(200, { projects: result.rows });
       }
 
       if (url.pathname === '/api/projects' && req.method === 'POST') {
@@ -232,9 +244,9 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         const body = await readBody(req);
         const name = String(body.name || '').trim().slice(0, 100);
         const files = validateProjectFiles(body.files);
-        if (!name) return json(res, 400, { error: 'A project name is required.' });
+        if (!name) return send(400, { error: 'A project name is required.' });
         const result = await pool.query('INSERT INTO projects(owner_id,name,files) VALUES($1,$2,$3::jsonb) RETURNING id,name,files,updated_at', [user.id, name, JSON.stringify(files)]);
-        return json(res, 201, { project: result.rows[0] });
+        return send(201, { project: result.rows[0] });
       }
 
       const projectMatch = url.pathname.match(/^\/api\/projects\/([0-9a-f-]{36})$/i);
@@ -242,7 +254,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         const user = await requireUser(req, res);
         if (!user) return;
         const result = await pool.query('SELECT id,name,files,updated_at FROM projects WHERE id=$1 AND owner_id=$2', [projectMatch[1], user.id]);
-        return result.rows[0] ? json(res, 200, { project: result.rows[0] }) : json(res, 404, { error: 'Project not found.' });
+        return result.rows[0] ? send(200, { project: result.rows[0] }) : send(404, { error: 'Project not found.' });
       }
       if (projectMatch && req.method === 'PUT') {
         const user = await requireUser(req, res);
@@ -250,15 +262,15 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         const body = await readBody(req);
         const files = validateProjectFiles(body.files);
         const name = String(body.name || '').trim().slice(0, 100);
-        if (!name) return json(res, 400, { error: 'A project name is required.' });
+        if (!name) return send(400, { error: 'A project name is required.' });
         const result = await pool.query('UPDATE projects SET name=$1,files=$2::jsonb,updated_at=NOW() WHERE id=$3 AND owner_id=$4 RETURNING id,name,files,updated_at', [name, JSON.stringify(files), projectMatch[1], user.id]);
-        return result.rows[0] ? json(res, 200, { project: result.rows[0] }) : json(res, 404, { error: 'Project not found.' });
+        return result.rows[0] ? send(200, { project: result.rows[0] }) : send(404, { error: 'Project not found.' });
       }
       if (projectMatch && req.method === 'DELETE') {
         const user = await requireUser(req, res);
         if (!user) return;
         const result = await pool.query('DELETE FROM projects WHERE id=$1 AND owner_id=$2 RETURNING id', [projectMatch[1], user.id]);
-        return result.rowCount ? json(res, 200, { ok: true }) : json(res, 404, { error: 'Project not found.' });
+        return result.rowCount ? send(200, { ok: true }) : send(404, { error: 'Project not found.' });
       }
 
       if (url.pathname === '/api/generate' && req.method === 'POST') {
@@ -267,21 +279,21 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         const ip = req.socket.remoteAddress || 'unknown';
         const now = Date.now();
         const recent = (attempts.get(ip) || []).filter(time => now - time < 60_000);
-        if (recent.length >= 5) return json(res, 429, { error: 'Too many generation requests. Please wait one minute.' });
+        if (recent.length >= 5) return send(429, { error: 'Too many generation requests. Please wait one minute.' });
         recent.push(now); attempts.set(ip, recent);
         const body = await readBody(req);
         const idea = String(body.idea || '').trim();
         const instruction = String(body.instruction || '').trim();
-        if (!idea || idea.length > 8_000 || instruction.length > 8_000) return json(res, 400, { error: 'Provide an app idea and a shorter instruction (maximum 8,000 characters each).' });
+        if (!idea || idea.length > 8_000 || instruction.length > 8_000) return send(400, { error: 'Provide an app idea and a shorter instruction (maximum 8,000 characters each).' });
         const files = body.files ? validateProjectFiles(body.files) : null;
         const generated = await callModel({ idea, files, instruction });
-        return json(res, 200, { files: generated, engine: 'configured-server-model' });
+        return send(200, { files: generated, engine: 'configured-server-model' });
       }
 
-      return json(res, 404, { error: 'Route not found.' });
+      return send(404, { error: 'Route not found.' });
     } catch (error) {
       logger.error?.('Mobile Developer API error:', error.message);
-      return json(res, error.status || 500, { error: error.status ? error.message : 'The request could not be completed.' });
+      return send(error.status || 500, { error: error.status ? error.message : 'The request could not be completed.' });
     }
   });
 }
