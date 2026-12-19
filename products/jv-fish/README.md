@@ -8,7 +8,7 @@ JV Fish is an independent VallyTechSolutions product. It is not part of BizAssis
 
 - `DATABASE_URL`: dedicated JV Fish Neon database connection string.
 - `JV_FISH_SERVICE_TOKEN`: high-entropy internal service-to-service bearer token.
-- `JV_FISH_IDENTITY_SECRET`: independent high-entropy secret shared only with the trusted BizAssist server. Used to verify signed user identity assertions; never expose it to browsers or users.
+- `JV_FISH_IDENTITY_SECRET`: independent high-entropy secret shared only with the VallyTechSolutions identity authority that issues JV Fish identity assertions. It is not a BizAssist secret and must never be exposed to browsers or users.
 - `JV_FISH_ENCRYPTION_KEY`: base64-encoded 32-byte AES-256-GCM key. Never commit or log it.
 - `PORT`: optional, defaults to 8080.
 
@@ -19,7 +19,7 @@ Every API route except `GET /health` requires both the service bearer token and 
 - `X-JV-Fish-Identity`: base64url-encoded UTF-8 JSON with `userId`, `workspaceId`, `issuedAt` (Unix seconds), and a unique random `nonce` of at least 16 characters.
 - `X-JV-Fish-Signature`: lowercase/uppercase-insensitive hex HMAC-SHA256 of the exact encoded identity header, using `JV_FISH_IDENTITY_SECRET`.
 
-Assertions expire after five minutes. Nonces are stored as hashes in `jv_fish_identity_nonces` and accepted only once. JV Fish looks up the user in `jv_fish_workspace_members` and derives the role from that row. It ignores caller-supplied user/workspace identifiers. The trusted BizAssist backend must authenticate the user and issue the assertion; never let a public browser create or sign one.
+Assertions expire after five minutes. Nonces are stored as hashes in `jv_fish_identity_nonces` and accepted only once. JV Fish looks up the user in `jv_fish_workspace_members` and derives the role from that row. It ignores caller-supplied user/workspace identifiers. A VallyTechSolutions-owned identity authority must authenticate the user and issue the assertion; never let a public browser create or sign one. JV Fish must be operable without BizAssist.
 
 ## Owner-MVP endpoints
 
