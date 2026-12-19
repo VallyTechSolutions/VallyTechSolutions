@@ -63,7 +63,7 @@ function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
 
 function modelApiKey(env) {
   return String(env.MODEL_API_KEY || '').trim()
-    .replace(/^Bearer\\s+/i, '')
+    .replace(/^Bearer\s+/i, '')
     .replace(/^["']|["']$/g, '');
 }
 
@@ -73,7 +73,7 @@ async function providerError(response) {
     const body = await response.json();
     detail = body?.error?.message || body?.message || '';
   } catch {}
-  const safeDetail = String(detail).replace(/\\s+/g, ' ').slice(0, 240);
+  const safeDetail = String(detail).replace(/\s+/g, ' ').slice(0, 240);
   const hint = response.status === 401
     ? ' Check that the existing OpenRouter key is active and correctly saved as MODEL_API_KEY; a new key is not automatically required.'
     : '';
