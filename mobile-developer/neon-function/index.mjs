@@ -191,7 +191,23 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
     if (!response.ok) throw await providerError(response);
     const data = await response.json();
     const output = extractAssistantText(data, logger, 'generate');
-    return extractModelFiles(output);
+    const responseMeta = {
+      operation: 'generate',
+      model: typeof data?.model === 'string' ? data.model : modelName,
+      finishReason: data?.choices?.[0]?.finish_reason || null,
+      completionTokens: Number.isFinite(data?.usage?.completion_tokens) ? data.usage.completion_tokens : null,
+      promptTokens: Number.isFinite(data?.usage?.prompt_tokens) ? data.usage.prompt_tokens : null,
+      outputLength: output.length,
+      startsWithJson: /^\\s*\\{/.test(output),
+      hasJsonFence: /\x60\x60\x60(?:json)?/i.test(output)
+    };
+    try {
+      return extractModelFiles(output);
+    } catch (error) {
+      // Record response metadata only; never log generated source, prompts, headers or credentials.
+      logger.error?.('AI project response could not be parsed:', JSON.stringify(responseMeta));
+      throw error;
+    }
   }
 
   return async function fetchHandler(request) {
