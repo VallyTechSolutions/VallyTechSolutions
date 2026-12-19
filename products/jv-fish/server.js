@@ -17,7 +17,7 @@ const TOKEN = String(process.env.JV_FISH_SERVICE_TOKEN || "");
 const IDENTITY_SECRET = String(process.env.JV_FISH_IDENTITY_SECRET || "");
 const DATABASE_URL = String(process.env.DATABASE_URL || "");
 const ENCRYPTION_KEY = Buffer.from(String(process.env.JV_FISH_ENCRYPTION_KEY || ""), "base64");
-const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false }, max: 5 }) : null;
+const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: true }, options: "-c role=jv_fish_runtime", max: 5 }) : null;
 const dbScope = new AsyncLocalStorage();
 if (pool) {
   const unscopedQuery = pool.query.bind(pool);
