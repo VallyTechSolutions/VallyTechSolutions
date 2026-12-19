@@ -2,6 +2,7 @@
 
 const http = require('node:http');
 const crypto = require('node:crypto');
+const archiver = require('archiver');
 
 const MAX_BODY = 1_000_000;
 const MAX_FILES = 40;
@@ -111,7 +112,7 @@ function modelPrompt({ idea, files, instruction }) {
   ].join('\n\n');
 }
 
-function createApp({ pool, fetchImpl = fetch, env = process.env, logger = console }) {
+function createApp({ pool, fetchImpl = fetch, env = process.env, logger = console, archiveFactory = archiver }) {
   if (!pool) throw new Error('A PostgreSQL pool is required.');
   const attempts = new Map();
 
@@ -249,6 +250,32 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
         if (!name) return send(400, { error: 'A project name is required.' });
         const result = await pool.query('INSERT INTO projects(owner_id,name,files) VALUES($1,$2,$3::jsonb) RETURNING id,name,files,updated_at', [user.id, name, JSON.stringify(files)]);
         return send(201, { project: result.rows[0] });
+      }
+
+      const exportMatch = url.pathname.match(/^\/api\/projects\/([0-9a-f-]{36})\/export$/i);
+      if (exportMatch && req.method === 'GET') {
+        const user = await requireUser(req, res);
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
+        const result = await pool.query('SELECT id,name,files FROM projects WHERE id=$1 AND owner_id=$2', [exportMatch[1], user.id]);
+        if (!result.rows[0]) return send(404, { error: 'Project not found.' });
+        const project = result.rows[0];
+        res.writeHead(200, {
+          ...corsHeaders,
+          'content-type': 'application/zip',
+          'content-disposition': 'attachment; filename="vallytech-project-' + project.id + '.zip"',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff'
+        });
+        const archive = archiveFactory('zip', { zlib: { level: 9 } });
+        archive.on('error', error => {
+          logger.error?.('Project export failed:', error.message);
+          if (!res.headersSent) res.writeHead(500);
+          res.end();
+        });
+        archive.pipe(res);
+        for (const [name, content] of Object.entries(validateProjectFiles(project.files))) archive.append(content, { name });
+        archive.finalize();
+        return;
       }
 
       const projectMatch = url.pathname.match(/^\/api\/projects\/([0-9a-f-]{36})$/i);
