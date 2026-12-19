@@ -1,4 +1,10 @@
-ALTER ROLE jv_fish_app NOBYPASSRLS;
+CREATE ROLE jv_fish_runtime NOLOGIN NOBYPASSRLS;
+GRANT jv_fish_runtime TO jv_fish_app;
+GRANT SELECT ON jv_fish_workspaces, jv_fish_workspace_members TO jv_fish_runtime;
+GRANT SELECT, INSERT, UPDATE ON jv_fish_browser_profiles, jv_fish_browser_tasks, jv_fish_memory_records TO jv_fish_runtime;
+GRANT SELECT, INSERT ON jv_fish_browser_events, jv_fish_approvals TO jv_fish_runtime;
+GRANT INSERT, DELETE ON jv_fish_identity_nonces TO jv_fish_runtime;
+GRANT USAGE, SELECT ON SEQUENCE jv_fish_browser_events_id_seq TO jv_fish_runtime;
 
 ALTER TABLE jv_fish_workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE jv_fish_workspaces FORCE ROW LEVEL SECURITY;
