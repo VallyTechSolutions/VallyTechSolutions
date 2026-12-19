@@ -228,6 +228,7 @@ test('generation normalizes a copied Bearer prefix and returns validated Expo fi
   assert.ok(result.data.files['package.json']);
   assert.equal(captured.init.headers.authorization, 'Bearer test-secret');
   assert.match(captured.init.body, /"max_tokens":6000/);
+  assert.match(captured.init.body, /"reasoning":\{"effort":"none","exclude":true\}/);
 });
 
 test('generation reports the provider reason for an authentication rejection without exposing the key', async t => {
