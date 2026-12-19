@@ -61,7 +61,7 @@ function fakePool() {
 async function setup(t, options = {}) {
   const { createHandler } = await import('./neon-function/index.mjs');
   const pool = options.pool || fakePool();
-  const handler = createHandler({ pool, env: { APP_ORIGIN: 'https://mobile.example.test', ...(options.env || {}) }, logger: { error() {} } });
+  const handler = createHandler({ pool, env: { APP_ORIGIN: 'https://mobile.example.test', ...(options.env || {}) }, fetchImpl: options.fetchImpl || fetch, logger: { error() {} } });
   const call = async (path, init = {}) => {
     const response = await handler(new Request('https://function.example.test' + path, init));
     const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
@@ -151,4 +151,52 @@ test('Neon handler exports a saved project as a ZIP stream', async t => {
   assert.ok(bytes.length > 40, 'ZIP response should contain a non-empty archive');
   assert.equal(bytes[0], 0x50);
   assert.equal(bytes[1], 0x4b);
+});
+
+
+test('AI assistance requires sign-in and an approved server-side model key', async t => {
+  const { call } = await setup(t);
+  const anonymous = await call('/api/assist', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'explain', filename: 'App.tsx', source: 'export default function App() {}' })
+  });
+  assert.equal(anonymous.response.status, 401);
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'assistant@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const unconfigured = await call('/api/assist', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'debug', filename: 'App.tsx', source: 'export default function App() {}' })
+  });
+  assert.equal(unconfigured.response.status, 503);
+  assert.match(unconfigured.data.error, /existing approved OpenRouter key/);
+});
+
+test('AI assistance calls the configured OpenRouter-compatible server endpoint', async t => {
+  let captured;
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'This file exports the app component.' } }] }), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'ai-review@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/assist', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'explain', filename: 'App.tsx', source: 'export default function App() {}' })
+  });
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.result, 'This file exports the app component.');
+  assert.equal(captured.url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(captured.init.headers.authorization, 'Bearer test-secret');
+  assert.match(captured.init.body, /test-model/);
 });
