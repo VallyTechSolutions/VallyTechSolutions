@@ -297,7 +297,7 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
       if (!profile.rowCount) throw new Error("The requested browser profile was not found in this workspace.");
       if (profile.rows[0].storage_state_ciphertext) storageState = decryptState(profile.rows[0].storage_state_ciphertext);
     }
-    browser = await chromium.launch({ headless: true, proxy: { server: proxyUrl, bypass: "" }, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    browser = await chromium.launch({ headless: true, proxy: { server: proxyUrl, bypass: "" }, args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] });
     const context = await browser.newContext({ ...(storageState ? { storageState } : {}), acceptDownloads: true });
     await context.route("**/*", async route => {
       try { await validatePublicUrl(route.request().url()); await route.continue(); }
