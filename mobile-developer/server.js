@@ -97,12 +97,51 @@ function validateProjectFiles(files) {
 }
 
 function extractModelFiles(content) {
-  let parsed;
-  try { parsed = JSON.parse(content); } catch {
-    const match = content.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('The AI response did not contain a JSON project file map.');
-    try { parsed = JSON.parse(match[0]); } catch { throw new Error('The AI response contained invalid project JSON.'); }
+  const source = String(content || '').trim();
+  const candidates = [];
+  const fenced = source.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenced) candidates.push(fenced[1].trim());
+  candidates.push(source);
+
+  // Some free models wrap JSON in prose or emit more than one brace-delimited
+  // fragment. Scan balanced objects instead of using a greedy { ... } match.
+  for (const candidate of [...candidates]) {
+    let start = -1;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = 0; i < candidate.length; i++) {
+      const ch = candidate[i];
+      if (start < 0) {
+        if (ch === '{') { start = i; depth = 1; inString = false; escaped = false; }
+        continue;
+      }
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) {
+        candidates.push(candidate.slice(start, i + 1));
+        start = -1;
+      }
+    }
   }
+
+  let parsed = null;
+  for (const candidate of candidates) {
+    try {
+      const value = JSON.parse(candidate);
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        parsed = value;
+        break;
+      }
+    } catch {}
+  }
+  if (!parsed) throw new Error('The AI response contained invalid project JSON.');
   return validateProjectFiles(parsed.files || parsed);
 }
 
