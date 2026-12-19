@@ -251,3 +251,56 @@ test('generation reports the provider reason for an authentication rejection wit
   assert.match(result.data.error, /HTTP 401/);
   assert.doesNotMatch(result.data.error, /test-secret/);
 });
+
+test('generation accepts OpenRouter text content blocks as well as string content', async t => {
+  const generated = {
+    files: {
+      'App.tsx': 'export default function App(){return null;}',
+      'package.json': JSON.stringify({ name: 'content-block-app', version: '1.0.0' })
+    }
+  };
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'response-content-block',
+      model: 'test-model',
+      choices: [{ finish_reason: 'stop', message: { content: [{ type: 'text', text: JSON.stringify(generated) }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'content-block@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/generate', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ idea: 'A small business app' })
+  });
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data.files, generated.files);
+});
+
+test('generation explains a non-text provider response without exposing response internals', async t => {
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'response-no-text',
+      model: 'test-model',
+      choices: [{ finish_reason: 'length', message: { content: null, reasoning: 'private reasoning must not be returned' } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'no-text@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/generate', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ idea: 'A small business app' })
+  });
+  assert.equal(result.response.status, 502);
+  assert.match(result.data.error, /no usable text/);
+  assert.match(result.data.error, /finish reason: length/);
+  assert.doesNotMatch(result.data.error, /private reasoning|test-secret|response-no-text/);
+});
+

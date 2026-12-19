@@ -61,6 +61,48 @@ function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
   return COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=' + maxAge;
 }
 
+function extractAssistantText(data, logger, operation) {
+  const choice = data?.choices?.[0];
+  const message = choice?.message;
+  const content = message?.content;
+  let text = '';
+
+  if (typeof content === 'string') {
+    text = content;
+  } else if (Array.isArray(content)) {
+    text = content.map(part => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part.text === 'string') return part.text;
+      if (part && typeof part.content === 'string' && ['text', 'output_text'].includes(part.type)) return part.content;
+      return '';
+    }).filter(Boolean).join('');
+  } else if (content && typeof content === 'object') {
+    if (typeof content.text === 'string') text = content.text;
+    else if (typeof content.output_text === 'string') text = content.output_text;
+  }
+
+  if (!text.trim() && typeof message?.output_text === 'string') text = message.output_text;
+  if (!text.trim() && typeof choice?.text === 'string') text = choice.text;
+  if (text.trim()) return text.trim();
+
+  // Log response shape only. Never log prompts, generated content, headers, or credentials.
+  logger.error?.('OpenRouter response contained no usable assistant text:', JSON.stringify({
+    operation,
+    model: typeof data?.model === 'string' ? data.model : null,
+    responseId: typeof data?.id === 'string' ? data.id : null,
+    choiceCount: Array.isArray(data?.choices) ? data.choices.length : 0,
+    finishReason: choice?.finish_reason || null,
+    messageKeys: message && typeof message === 'object' ? Object.keys(message).slice(0, 12) : [],
+    contentType: Array.isArray(content) ? 'array' : content === null ? 'null' : typeof content,
+    contentBlockTypes: Array.isArray(content) ? content.map(part => part?.type || typeof part).slice(0, 8) : [],
+    hasRefusal: Boolean(message?.refusal),
+    toolCallCount: Array.isArray(message?.tool_calls) ? message.tool_calls.length : 0
+  }));
+
+  const reason = choice?.finish_reason ? ' (finish reason: ' + String(choice.finish_reason).slice(0, 40) + ')' : '';
+  throw Object.assign(new Error('The AI provider returned no usable text' + reason + '. The selected model may have returned a non-text response; retry or choose another available model.'), { status: 502 });
+}
+
 function modelApiKey(env) {
   return String(env.MODEL_API_KEY || '').trim()
     .replace(/^Bearer\s+/i, '')
@@ -122,8 +164,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
     });
     if (!response.ok) throw await providerError(response);
     const data = await response.json();
-    const output = data?.choices?.[0]?.message?.content;
-    if (typeof output !== 'string' || !output.trim()) throw Object.assign(new Error('The AI provider returned an unexpected response.'), { status: 502 });
+    const output = extractAssistantText(data, logger, 'assist:' + mode);
     return output.slice(0, 16000);
   }
 
@@ -149,8 +190,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
     });
     if (!response.ok) throw await providerError(response);
     const data = await response.json();
-    const output = data?.choices?.[0]?.message?.content;
-    if (typeof output !== 'string') throw Object.assign(new Error('The AI provider returned an unexpected response.'), { status: 502 });
+    const output = extractAssistantText(data, logger, 'generate');
     return extractModelFiles(output);
   }
 
