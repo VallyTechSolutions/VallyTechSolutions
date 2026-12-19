@@ -348,7 +348,11 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
         const instruction = String(body.instruction || '').trim();
         if (!idea || idea.length > 8_000 || instruction.length > 8_000) return send(400, { error: 'Provide an app idea and a shorter instruction (maximum 8,000 characters each).' });
         const files = body.files ? checkedFiles(body.files) : null;
-        const generated = await callModel({ idea, files, instruction });
+        const requestedStage = String(body.stage || (files ? 'edit' : 'foundation'));
+        const stage = ['foundation', 'setup', 'edit'].includes(requestedStage)
+          ? requestedStage
+          : (files ? 'edit' : 'foundation');
+        const generated = await callModel({ idea, files, instruction, stage });
         return send(200, { files: generated, engine: 'configured-server-model' });
       }
       return send(404, { error: 'Route not found.' });
