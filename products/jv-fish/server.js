@@ -45,7 +45,14 @@ const identityIssuer = process.env.JV_FISH_OIDC_ISSUER && process.env.JV_FISH_OI
       issuer: process.env.JV_FISH_OIDC_ISSUER,
       audience: process.env.JV_FISH_OIDC_AUDIENCE,
       jwksUrl: process.env.JV_FISH_OIDC_JWKS_URL,
-      signingSecret: IDENTITY_SECRET
+      signingSecret: IDENTITY_SECRET,
+      resolveMembership: async (userId, workspaceId) => {
+        const membership = await dbScope.run({ userId, workspaceId }, () => pool.query(
+          "SELECT 1 FROM jv_fish_workspace_members WHERE workspace_id=$1 AND user_id=$2 LIMIT 1",
+          [workspaceId, userId]
+        ));
+        return membership.rowCount > 0;
+      }
     }) : null;
 const MAX_ACTIONS = 12;
 const MAX_TEXT = 20000;
