@@ -31,7 +31,11 @@ jobs:
           const fs = require('node:fs');
           const file = 'bundle/index.mjs';
           let source = fs.readFileSync(file, 'utf8');
-          source = source.replace("import archiver from 'archiver';", "import { createRequire } from 'node:module';\\nconst require = createRequire(import.meta.url);\\nconst archiver = require('archiver');");
+          source = source.replace("import archiver from 'archiver';", [
+            "import { createRequire } from 'node:module';",
+            "const require = createRequire(import.meta.url);",
+            "const archiver = require('archiver');"
+          ].join('\n'));
           fs.writeFileSync(file, source);
           NODE
           cd bundle
