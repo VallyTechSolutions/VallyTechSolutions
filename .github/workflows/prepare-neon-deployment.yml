@@ -1,0 +1,44 @@
+name: Prepare Mobile Developer Neon deployment payload
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prepare-neon-deployment.yml'
+      - 'mobile-developer/neon-function/**'
+      - 'mobile-developer/server.js'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-payload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts
+      - run: npm install --no-save esbuild
+      - name: Bundle Neon function and encode deployment ZIP
+        run: |
+          mkdir -p dist
+          npx esbuild mobile-developer/neon-function/index.mjs --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs --banner:js='import{createRequire}from"node:module";import{fileURLToPath}from"node:url";import{dirname}from"node:path";const require=createRequire(import.meta.url);const __filename=fileURLToPath(import.meta.url);const __dirname=dirname(__filename);'
+          cd dist
+          zip -j mobiledev-function.zip index.mjs
+          base64 -w0 mobiledev-function.zip > mobiledev-function.zip.b64
+      - name: Publish temporary deployment payload branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan automation/mobiledev-neon-payload
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p deployment
+          cp dist/mobiledev-function.zip.b64 deployment/mobiledev-function.zip.b64
+          git add deployment/mobiledev-function.zip.b64
+          git commit -m "Build temporary Mobile Developer Neon deployment payload"
+          git push --force origin HEAD:refs/heads/automation/mobiledev-neon-payload
