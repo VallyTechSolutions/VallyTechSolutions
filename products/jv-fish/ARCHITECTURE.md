@@ -8,9 +8,9 @@ Do not advertise parity with TinyFish until each capability has an implementatio
 
 ## Architecture
 
-- **JV Fish API and browser worker:** a separately deployable Node.js service using Playwright/Chromium. Keep browser execution isolated from the BizAssist web process.
+- **JV Fish API and browser worker:** a separately deployable Node.js service using Playwright/Chromium. Keep browser execution isolated from every consuming product process.
 - **Neon Postgres:** dedicated project `jv-fish-platform`; stores workspace membership, encrypted browser profile state, task lifecycle, audit events, approvals, and durable memory records.
-- **BizAssist / JV:** submits scoped jobs, receives structured evidence and status, and summarises verified outcomes.
+- **Optional product integrations:** BizAssist, Mobile Developer or other authorised VallyTechSolutions products may submit scoped jobs and consume structured evidence. None is a runtime or identity dependency of JV Fish.
 - **Company tenancy:** every profile, task, event and memory record is scoped to a workspace. Roles: owner, admin, operator, viewer.
 - **Secrets:** browser storage state must be encrypted by the service before persistence. The encryption key is a deployment secret and must never be stored in Postgres, Git, task output or logs.
 - **Network safety:** browser navigation must reject localhost, private, link-local, metadata and non-HTTP(S) targets; revalidate redirects and resolved addresses to mitigate SSRF.
@@ -39,8 +39,8 @@ The dedicated Neon database contains:
 
 ## Deployment boundaries
 
-- Develop on `feat/jv-fish-platform-foundation`.
+- Develop on `feat/jv-fish-independent-platform`.
 - Do not write directly to `main`, merge, or deploy production without owner approval.
 - Do not reuse the Mobile Developer or staging Neon projects.
-- Start with a dedicated JV Fish service and database. Integrate into BizAssist only after isolated service tests pass.
+- Keep JV Fish independently deployable and usable. Add optional product integrations only after isolated service and identity tests pass.
 - Do not copy TinyFish credentials or browser cookies into JV Fish. The objective is to remove that runtime dependency, not to duplicate its secrets.
