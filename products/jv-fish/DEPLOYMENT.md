@@ -7,7 +7,7 @@ This deployment target is intentionally separate from Render and from every exis
 - Provider: Fly.io (container hosting)
 - App name: `vallytech-jv-fish`
 - Region: `jnb` (Johannesburg)
-- Container: `products/jv-fish/Dockerfile`
+- Container: `Dockerfile.jv-fish` (repository-root build context)
 - Internal port: `8080`
 - Readiness endpoint: `/health`
 
