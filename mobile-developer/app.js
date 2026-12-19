@@ -191,24 +191,39 @@ function persistCurrentEditor() { activeFiles()[current] = $('codeEditor').value
 async function generateProject() {
   const idea = $('idea').value.trim();
   if (!idea) return showResult('Add your app idea first', 'Describe what the app should do, who it helps and its main features.');
-  if (!API_BASE) return showResult('AI engine not connected', 'The workspace is ready for the server integration, but the independent API URL has not been configured. No fake or template result will be presented as AI generation.');
+  if (!API_BASE) return showResult('AI engine not connected', 'The independent Mobile Developer API URL is not configured. No template will be presented as AI-generated.');
   if (!signedInUser) return showResult('Sign in required', 'Create an account or sign in before generating and saving a private app project.');
   persistCurrentEditor();
   $('runMode').disabled = true;
   $('runMode').textContent = 'Generating…';
+  showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 70-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
   try {
-    const data = await api('/api/generate', {method:'POST',body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})});
+    const data = await api('/api/generate', {
+      method:'POST',
+      signal: AbortSignal.timeout(70000),
+      body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})
+    });
+    if (!data.files || typeof data.files !== 'object' || !data.files['App.tsx'] || !data.files['package.json']) {
+      throw new Error('The AI response did not contain a complete Expo project (App.tsx and package.json are required). Please retry.');
+    }
     nativeFiles = data.files;
-    current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
+    current = 'App.tsx';
     currentProjectId = null;
     $('projectTitle').textContent = idea.slice(0,36);
     $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
     showFile();
     $('changeRequest').value = '';
     $('runMode').textContent = 'Apply AI change';
-    showResult('AI project generated', 'The configured server-side model returned ' + Object.keys(nativeFiles).length + ' project files. Review the files, describe further changes, then save the project to your account. Native build and device testing are separate release checks.');
-  } catch (error) { showResult('Generation could not complete', error.message); }
-  finally { $('runMode').disabled = false; $('runMode').textContent = nativeFiles ? 'Apply AI change' : 'Generate app with AI'; }
+    showResult('AI project generated', 'The AI model returned ' + Object.keys(nativeFiles).length + ' validated project files, including App.tsx and package.json. Review the files, then save the project to your private account. Native build and device testing remain separate release checks.');
+  } catch (error) {
+    const message = error.name === 'TimeoutError' || error.name === 'AbortError'
+      ? 'The AI model did not finish within 70 seconds. Your starter project is unchanged. Please retry once; if it repeats, the provider is unavailable rather than the workspace being stuck.'
+      : error.message;
+    showResult('Generation could not complete', message);
+  } finally {
+    $('runMode').disabled = false;
+    $('runMode').textContent = nativeFiles ? 'Apply AI change' : 'Generate app with AI';
+  }
 }
 document.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('.file-tab').forEach(b => b.addEventListener('click', () => {
