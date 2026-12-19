@@ -2,7 +2,7 @@
 
 const http = require('node:http');
 const crypto = require('node:crypto');
-const archiver = require('archiver');
+const { zipSync, strToU8 } = require('fflate');
 
 const MAX_BODY = 1_000_000;
 const MAX_FILES = 40;
@@ -122,7 +122,7 @@ function modelPrompt({ idea, files, instruction }) {
   ].join('\n\n');
 }
 
-function createApp({ pool, fetchImpl = fetch, env = process.env, logger = console, archiveFactory = archiver }) {
+function createApp({ pool, fetchImpl = fetch, env = process.env, logger = console }) {
   if (!pool) throw new Error('A PostgreSQL pool is required.');
   const attempts = new Map();
 
@@ -278,15 +278,10 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff'
         });
-        const archive = archiveFactory('zip', { zlib: { level: 9 } });
-        archive.on('error', error => {
-          logger.error?.('Project export failed:', error.message);
-          if (!res.headersSent) res.writeHead(500);
-          res.end();
-        });
-        archive.pipe(res);
-        for (const [name, content] of Object.entries(validateProjectFiles(project.files))) archive.append(content, { name });
-        archive.finalize();
+        const files = validateProjectFiles(project.files);
+        const zipEntries = Object.fromEntries(Object.entries(files).map(([name, content]) => [name, strToU8(content)]));
+        const archive = zipSync(zipEntries, { level: 6 });
+        res.end(Buffer.from(archive));
         return;
       }
 
