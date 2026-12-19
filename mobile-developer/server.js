@@ -143,7 +143,8 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
   }
 
   async function callModel(payload) {
-    if (!env.MODEL_API_KEY) {
+    const modelApiKey = env.OPENROUTER_API_KEY || env.MODEL_API_KEY;
+    if (!modelApiKey) {
       const error = new Error('AI generation is not configured yet. Add the approved OpenRouter free-tier key as a server-side secret; no key is stored in the browser.');
       error.status = 503;
       throw error;
@@ -153,7 +154,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
     const endpoint = modelBaseUrl.replace(/\/+$/, '') + '/chat/completions';
     const response = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + env.MODEL_API_KEY, 'content-type': 'application/json', 'HTTP-Referer': env.APP_ORIGIN || 'https://vallytech-mobile-developer.onrender.com', 'X-Title': 'VallyTech Mobile Developer' },
+      headers: { authorization: 'Bearer ' + modelApiKey, 'content-type': 'application/json', 'HTTP-Referer': env.APP_ORIGIN || 'https://vallytech-mobile-developer.onrender.com', 'X-Title': 'VallyTech Mobile Developer' },
       body: JSON.stringify({
         model: modelName,
         temperature: 0.2,
