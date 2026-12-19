@@ -176,18 +176,10 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
           const result = await pool.query('SELECT id,name,files FROM projects WHERE id=$1 AND owner_id=$2', [exportMatch[1], user.id]);
           if (!result.rows[0]) return send(404, { error: 'Project not found.' });
           const archive = archiveFactory('zip', { zlib: { level: 9 } });
-                  const readable = Readable.from((async function* () {
-            for await (const chunk of archive) yield chunk;
-          })());
           archive.on('error', error => logger.error?.('Project export failed:', error.message));
           for (const [name, content] of Object.entries(checkedFiles(result.rows[0].files))) archive.append(content, { name });
-          const finished = new Promise((resolve, reject) => {
-            archive.on('end', resolve);
-            archive.on('error', reject);
-          });
+          const stream = Readable.toWeb(archive);
           archive.finalize();
-          const stream = Readable.toWeb(readable);
-          void finished.catch(error => logger.error?.('Project export failed:', error.message));
           return new Response(stream, {
             status: 200,
             headers: { ...(cors || {}), 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="vallytech-project-' + result.rows[0].id + '.zip"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
