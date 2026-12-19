@@ -53,6 +53,10 @@ async function readJson(request) {
 function validEmail(email) {
   return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
+function checkedFiles(files) {
+  try { return checkedFiles(files); }
+  catch (error) { error.status = 400; throw error; }
+}
 function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
   return COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=' + maxAge;
 }
@@ -163,7 +167,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
           const body = await readJson(request);
           const name = String(body.name || '').trim().slice(0, 100);
           if (!name) return send(400, { error: 'A project name is required.' });
-          const files = validateProjectFiles(body.files);
+          const files = checkedFiles(body.files);
           const result = await pool.query('INSERT INTO projects(owner_id,name,files) VALUES($1,$2,$3::jsonb) RETURNING id,name,files,updated_at', [user.id, name, JSON.stringify(files)]);
           return send(201, { project: result.rows[0] });
         }
@@ -172,12 +176,11 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
           const result = await pool.query('SELECT id,name,files FROM projects WHERE id=$1 AND owner_id=$2', [exportMatch[1], user.id]);
           if (!result.rows[0]) return send(404, { error: 'Project not found.' });
           const archive = archiveFactory('zip', { zlib: { level: 9 } });
-          const chunks = [];
-          const readable = Readable.from((async function* () {
+                  const readable = Readable.from((async function* () {
             for await (const chunk of archive) yield chunk;
           })());
           archive.on('error', error => logger.error?.('Project export failed:', error.message));
-          for (const [name, content] of Object.entries(validateProjectFiles(result.rows[0].files))) archive.append(content, { name });
+          for (const [name, content] of Object.entries(checkedFiles(result.rows[0].files))) archive.append(content, { name });
           const finished = new Promise((resolve, reject) => {
             archive.on('end', resolve);
             archive.on('error', reject);
@@ -199,7 +202,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
           const body = await readJson(request);
           const name = String(body.name || '').trim().slice(0, 100);
           if (!name) return send(400, { error: 'A project name is required.' });
-          const files = validateProjectFiles(body.files);
+          const files = checkedFiles(body.files);
           const result = await pool.query('UPDATE projects SET name=$1,files=$2::jsonb,updated_at=NOW() WHERE id=$3 AND owner_id=$4 RETURNING id,name,files,updated_at', [name, JSON.stringify(files), match[1], user.id]);
           return result.rows[0] ? send(200, { project: result.rows[0] }) : send(404, { error: 'Project not found.' });
         }
@@ -221,7 +224,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
         const idea = String(body.idea || '').trim();
         const instruction = String(body.instruction || '').trim();
         if (!idea || idea.length > 8_000 || instruction.length > 8_000) return send(400, { error: 'Provide an app idea and a shorter instruction (maximum 8,000 characters each).' });
-        const files = body.files ? validateProjectFiles(body.files) : null;
+        const files = body.files ? checkedFiles(body.files) : null;
         const generated = await callModel({ idea, files, instruction });
         return send(200, { files: generated, engine: 'configured-server-model' });
       }
