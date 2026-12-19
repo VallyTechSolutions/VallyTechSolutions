@@ -1,18 +1,19 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const { createRemoteJWKSet, jwtVerify } = require("jose");
+
 
 function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret, resolveMembership }) {
   if (!issuer || !audience || !jwksUrl || !signingSecret || Buffer.byteLength(signingSecret) < 32) {
     throw new Error("OIDC issuer, audience, JWKS URL and a 32-byte JV Fish signing secret are required.");
   }
-  const jwks = createRemoteJWKSet(new URL(jwksUrl));
+  const jwksPromise = import("jose").then(({ createRemoteJWKSet }) => createRemoteJWKSet(new URL(jwksUrl)));
   return async function issueAssertion(req, res) {
     const authorization = String(req.headers.authorization || "");
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!token) return res.status(401).json({ success: false, error: "A verified VallyTechSolutions sign-in token is required." });
     try {
+      const [{ jwtVerify }, jwks] = await Promise.all([import("jose"), jwksPromise]);
       const { payload } = await jwtVerify(token, jwks, {
         issuer, audience, algorithms: ["EdDSA"], clockTolerance: 5
       });
