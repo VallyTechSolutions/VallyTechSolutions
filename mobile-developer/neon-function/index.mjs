@@ -102,7 +102,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
     const url = new URL(request.url);
     const origin = request.headers.get('origin');
     const cors = corsHeaders(origin, env.APP_ORIGIN);
-    if (cors === null) return json(403, { error: 'Origin is not allowed.' });
+    if (cors === null) return json(403, { error: 'Origin is not allowed.' }, { 'vary': 'Origin' });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors || {} });
     if (!pool) return json(503, { error: 'The independent Mobile Developer database is not configured.' }, cors || {});
     const send = (status, payload, headers = {}) => json(status, payload, { ...(cors || {}), ...headers });
