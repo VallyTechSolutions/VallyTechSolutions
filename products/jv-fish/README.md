@@ -2,6 +2,8 @@
 
 VallyTechSolutions-owned Playwright/Chromium browser automation service.
 
+JV Fish is an independent VallyTechSolutions product. It is not part of BizAssist AI and must run without BizAssist as a dependency. Its API, browser runtime, data, authentication integration and deployment lifecycle belong to JV Fish.
+
 ## Required environment
 
 - `DATABASE_URL`: dedicated JV Fish Neon database connection string.
