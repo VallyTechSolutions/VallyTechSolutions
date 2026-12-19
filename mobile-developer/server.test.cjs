@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateProjectFiles, extractModelFiles, modelPrompt } = require('./server');
+const { validateProjectFiles, extractModelFiles, modelPrompt, json } = require('./server');
 
 test('accepts a basic Expo TypeScript project file map', () => {
   const files = validateProjectFiles({
@@ -33,4 +33,21 @@ test('prompt requests a real Expo app and JSON-only output', () => {
   assert.match(prompt, /Expo React Native/);
   assert.match(prompt, /ONLY valid JSON/);
   assert.match(prompt, /A school transport app/);
+});
+
+test('JSON response helper sets safe headers and serializes payloads', () => {
+  let status;
+  let headers;
+  let body;
+  const response = {
+    writeHead(code, values) { status = code; headers = values; },
+    end(value) { body = value; }
+  };
+  json(response, 201, { ok: true }, { 'x-test': 'yes' });
+  assert.equal(status, 201);
+  assert.equal(headers['content-type'], 'application/json; charset=utf-8');
+  assert.equal(headers['cache-control'], 'no-store');
+  assert.equal(headers['x-content-type-options'], 'nosniff');
+  assert.equal(headers['x-test'], 'yes');
+  assert.deepEqual(JSON.parse(body), { ok: true });
 });
