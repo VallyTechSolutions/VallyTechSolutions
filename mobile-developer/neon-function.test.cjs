@@ -231,6 +231,37 @@ test('generation normalizes a copied Bearer prefix and returns validated Expo fi
   assert.match(captured.init.body, /"reasoning":\{"effort":"none","exclude":true\}/);
 });
 
+test('generation forwards foundation, setup and edit stages to the correct token budgets', async t => {
+  const budgets = [];
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
+    fetchImpl: async (url, init) => {
+      budgets.push(JSON.parse(init.body).max_tokens);
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ files: {
+        'App.tsx': 'export default function App(){return null;}',
+        'package.json': JSON.stringify({ name: 'stage-test', version: '1.0.0' })
+      } }) } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'stage-budgets@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  for (const stage of ['foundation', 'setup', 'edit']) {
+    const result = await call('/api/generate', {
+      method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        idea: 'A small business app',
+        stage,
+        ...(stage === 'edit' ? { files: { 'App.tsx': 'export default function App(){return null;}' } } : {})
+      })
+    });
+    assert.equal(result.response.status, 200);
+  }
+  assert.deepEqual(budgets, [4000, 1200, 3000]);
+});
+
 test('generation reports the provider reason for an authentication rejection without exposing the key', async t => {
   const { call } = await setup(t, {
     env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
