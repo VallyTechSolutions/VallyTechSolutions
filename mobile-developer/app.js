@@ -8,9 +8,10 @@ let current = 'html', mode = 'build';
 const $ = id => document.getElementById(id);
 const hints = {
   build: 'Create a starter project from your description.',
-  debug: 'Run basic checks on the selected source file.',
+  debug: 'Run structural diagnostics on the project files.',
   explain: 'Get a plain-language guide to the selected source.',
-  review: 'Check project files and common requirements.'
+  review: 'Check project structure and risky patterns.',
+  preview: 'Run the web version in an isolated browser preview.'
 };
 function showFile() {
   $('codeEditor').value = files[current];
@@ -24,8 +25,27 @@ function showResult(title, body) {
 function setMode(next) {
   mode = next;
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-  $('runMode').textContent = {build:'Generate starter',debug:'Check for issues',explain:'Explain this file',review:'Review project'}[mode];
+  $('runMode').textContent = {build:'Generate starter',debug:'Run project checks',explain:'Explain this file',review:'Review project',preview:'Open safe preview'}[mode];
   $('modeHint').textContent = hints[mode];
+}
+function diagnostics() {
+  return window.MobileProjectChecks.analyze(files);
+}
+function openPreview() {
+  const source = files.html
+    .replace(/<link\b[^>]*href=["'][^"']*styles\.css["'][^>]*>/ig, '')
+    .replace(/<script\b[^>]*src=["'][^"']*app\.js["'][^>]*>\s*<\/script>/ig, '');
+  const style = '<style>' + files.css.replace(/<\/style/ig, '<\\/style') + '</style>';
+  const script = '<script>' + files.js.replace(/<\/script/ig, '<\\/script') + '<\/script>';
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  let doc = source;
+  if (/<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, match => match + policy + style);
+  else doc = policy + style + doc;
+  if (/<\/body>/i.test(doc)) doc = doc.replace(/<\/body>/i, script + '</body>');
+  else doc += script;
+  $('appPreview').srcdoc = doc;
+  $('previewPanel').hidden = false;
+  $('previewPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 document.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('.file-tab').forEach(b => b.addEventListener('click', () => {
@@ -46,30 +66,28 @@ $('runMode').addEventListener('click', () => {
     files.html = defaults.html.replace('My first app', idea.split(/[.!?]/)[0].slice(0, 48));
     current = 'html';
     showFile();
-    showResult('Starter workspace prepared', 'A basic HTML, CSS and JavaScript starter is loaded. This is a local template, not AI-generated production code. A connected generation service is a later development phase.');
-  } else if (mode === 'debug') {
-    const code = files[current], issues = [];
-    if (current === 'html' && !/<html[\s>]/i.test(code)) issues.push('HTML document root is missing.');
-    if (current === 'html' && !/name=["']viewport["']/i.test(code)) issues.push('Add a responsive viewport meta tag.');
-    if ((code.match(/\{/g) || []).length !== (code.match(/\}/g) || []).length) issues.push('Opening and closing brace counts do not match.');
-    showResult('Basic debug check', issues.length ? issues.join('\n') : 'No obvious issues found by basic checks. This is not a full runtime test or security audit.');
+    showResult('Starter workspace prepared', 'A local starter template is loaded. AI app generation is not connected yet; no AI-generated project is being claimed.');
+  } else if (mode === 'debug' || mode === 'review') {
+    const result = diagnostics();
+    const lines = [
+      result.summary,
+      ...result.issues.map(x => 'ERROR: ' + x),
+      ...result.warnings.map(x => 'WARNING: ' + x)
+    ];
+    if (mode === 'review') lines.push('These are structural browser-side checks, not a native Android/iOS build, dependency installation, automated app test or security certification.');
+    showResult(mode === 'debug' ? 'Project diagnostics' : 'Project review', lines.join('\n'));
   } else if (mode === 'explain') {
     const explanations = {
       html: 'HTML defines the screen structure and content.',
       css: 'CSS controls layout, spacing, colours, typography and responsive behaviour.',
       js: 'JavaScript adds behaviour and interaction.'
     };
-    showResult('File overview', explanations[current] + '\nSelected file length: ' + files[current].length + ' characters. Code-aware AI explanations are planned for a later phase.');
-  } else {
-    const checks = [
-      ['HTML file', !!files.html.trim()],
-      ['CSS file', !!files.css.trim()],
-      ['JavaScript file', !!files.js.trim()],
-      ['Viewport meta tag', /name=["']viewport["']/i.test(files.html)],
-      ['Stylesheet linked', /styles\.css/.test(files.html)],
-      ['JavaScript linked', /app\.js/.test(files.html)]
-    ];
-    showResult('Project review', checks.map(([name, ok]) => (ok ? '✓ ' : '• ') + name + (ok ? ' — present' : ' — needs attention')).join('\n') + '\nStarter completeness only; device, accessibility and security testing are not connected.');
+    showResult('File overview', explanations[current] + '\nSelected file length: ' + files[current].length + ' characters. AI code-aware explanations are not connected yet.');
+  } else if (mode === 'preview') {
+    const result = diagnostics();
+    if (!result.ok) { showResult('Preview blocked by structural errors', result.issues.join('\n')); return; }
+    openPreview();
+    showResult('Isolated browser preview opened', 'Your web preview is running in a sandboxed frame. Network requests and access to the parent page are blocked. This is not a native mobile emulator.');
   }
 });
 $('newProject').addEventListener('click', () => {
@@ -77,6 +95,7 @@ $('newProject').addEventListener('click', () => {
   $('idea').value = '';
   $('projectTitle').textContent = 'Untitled mobile project';
   current = 'html';
+  $('previewPanel').hidden = true;
   showFile();
   showResult('New local project', 'A fresh starter workspace is ready.');
 });
@@ -85,7 +104,7 @@ $('saveProject').addEventListener('click', () => {
   try {
     localStorage.setItem('vt-mobile-developer-project', JSON.stringify({files, idea:$('idea').value, title:$('projectTitle').textContent}));
     $('editorStatus').textContent = 'Saved in this browser';
-    showResult('Project saved', 'Saved in this browser on this device only. This is not cloud storage or account sync.');
+    showResult('Project saved', 'Saved in this browser on this device only. This is not account storage or VallyTech Cloud.');
   } catch (error) {
     showResult('Could not save', 'Browser storage is unavailable or full. Copy your code before leaving.');
   }
