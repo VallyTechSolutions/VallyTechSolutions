@@ -106,16 +106,22 @@ function extractModelFiles(content) {
   return validateProjectFiles(parsed.files || parsed);
 }
 
-function modelPrompt({ idea, files, instruction }) {
-  const existing = files ? JSON.stringify(files) : 'No existing files.';
+function modelPrompt({ idea, files, instruction, stage }) {
+  const existing = files ? JSON.stringify(files) : 'No existing files. This is a new project.';
+  const stageRules = stage === 'foundation'
+    ? 'This is stage 1 of 2. Return exactly App.tsx and package.json. App.tsx must implement the app idea as a complete, concise Expo React Native screen. package.json must be valid and runnable. Do not return README.md, app.json, tsconfig.json or any other file.'
+    : stage === 'setup'
+      ? 'This is stage 2 of 2. Return exactly app.json, tsconfig.json and README.md. The existing App.tsx and package.json are already saved. Do not return or modify them.'
+      : 'For a focused edit, return only the files that need changing. Keep the project runnable and do not rewrite unchanged files.';
   return [
     'You are the VallyTech Mobile Developer project engineer.',
     'Generate or edit a real Expo React Native application using TypeScript.',
-    'Return ONLY valid JSON with shape {"files":{"package.json":"...","App.tsx":"...","README.md":"..."}}.',
-    'Use relative text file paths only. Include a complete package.json and an App.tsx entry point.',
+    'Return ONLY valid JSON with shape {"files":{"relative/path":"complete file contents"}}.',
+    stageRules,
+    'Use relative text file paths only.',
     'Use accessible controls, responsive mobile layouts, safe defaults and clear error states.',
     'Do not include secrets, credentials, real payment processing, or claims that services are connected when they are not.',
-    'Keep the result concise but runnable. Do not use HTML as the app entry point.',
+    'Keep every file concise and runnable. Do not use HTML as the app entry point.',
     'User app idea: ' + idea,
     'Requested change: ' + (instruction || 'Create the first working application.'),
     'Existing project files: ' + existing
