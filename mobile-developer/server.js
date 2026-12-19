@@ -99,7 +99,7 @@ function validateProjectFiles(files) {
 function extractModelFiles(content) {
   const source = String(content || '').trim();
   const candidates = [];
-  const fenced = source.match(/```(?:json)?\\s*([\\s\\S]*?)\\s*```/i);
+  const fenced = source.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenced) candidates.push(fenced[1].trim());
   candidates.push(source);
 
@@ -118,7 +118,7 @@ function extractModelFiles(content) {
       }
       if (inString) {
         if (escaped) escaped = false;
-        else if (ch === '\\\\') escaped = true;
+        else if (ch === '\\') escaped = true;
         else if (ch === '"') inString = false;
         continue;
       }
