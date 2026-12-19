@@ -39,11 +39,11 @@ if (pool) {
     }
   };
 }
-const identityIssuer = process.env.JV_FISH_OIDC_ISSUER && process.env.JV_FISH_OIDC_AUDIENCE &&
+const identityIssuer = process.env.JV_FISH_OIDC_ISSUER &&
   process.env.JV_FISH_OIDC_JWKS_URL && IDENTITY_SECRET.length >= 32
   ? createIdentityIssuer({
       issuer: process.env.JV_FISH_OIDC_ISSUER,
-      audience: process.env.JV_FISH_OIDC_AUDIENCE,
+      audience: process.env.JV_FISH_OIDC_AUDIENCE || undefined,
       jwksUrl: process.env.JV_FISH_OIDC_JWKS_URL,
       signingSecret: IDENTITY_SECRET,
       resolveMembership: async (userId, workspaceId) => {
