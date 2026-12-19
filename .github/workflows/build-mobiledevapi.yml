@@ -30,13 +30,18 @@ jobs:
           cd bundle
           npm init -y >/dev/null
           npm install --omit=dev --no-audit --no-fund pg fflate
-          node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Function bundle imports successfully'); })"
+          npm install --no-save --no-audit --no-fund esbuild
+          ln -s "$PWD/node_modules" ../node_modules
           cd ..
           node --test mobile-developer/neon-function.test.cjs
           cd bundle
-          zip -qr ../mobiledevapi-bundle.zip .
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --format=esm --target=node24 --minify --outfile=dist.mjs
+          mv dist.mjs index.mjs
+          rm -rf node_modules package.json package-lock.json server.js
+          node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.default.fetch !== 'function') process.exit(2); console.log('Self-contained Neon function imports successfully'); })"
+          zip -qr ../mobiledevapi-bundle.zip index.mjs
           cd ..
-          unzip -l mobiledevapi-bundle.zip | head -35
+          unzip -l mobiledevapi-bundle.zip
       - uses: actions/upload-artifact@v4
         with:
           name: mobiledevapi-bundle
