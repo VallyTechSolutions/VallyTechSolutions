@@ -199,7 +199,14 @@ async function generateProject() {
   showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 120-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
   try {
     const requestedChange = $('changeRequest').value.trim();
-    const isNewProject = !currentProjectId && !requestedChange;
+    // Build mode with no change instruction means create a new app, even if
+    // the workspace previously had a project selected. Only an explicit
+    // change request should route this action through the smaller edit stage.
+    const isNewProject = mode === 'build' && !requestedChange;
+    if (isNewProject) {
+      nativeFiles = {};
+      currentProjectId = null;
+    }
     const stages = !isNewProject
       ? [{key:'edit',label:'Applying your requested change',instruction:requestedChange || 'Make one focused improvement to the existing Expo app. Return only changed files.'}]
       : [
