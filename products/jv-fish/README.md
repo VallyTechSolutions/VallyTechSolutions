@@ -10,9 +10,9 @@ JV Fish is an independent VallyTechSolutions product. It is not part of BizAssis
 - `JV_FISH_SERVICE_TOKEN`: high-entropy internal service-to-service bearer token.
 - `JV_FISH_IDENTITY_SECRET`: independent high-entropy secret shared only with the VallyTechSolutions identity authority that issues JV Fish identity assertions. It is not a BizAssist secret and must never be exposed to browsers or users.
 - `JV_FISH_ENCRYPTION_KEY`: base64-encoded 32-byte AES-256-GCM key. Never commit or log it.
-- `PORT`: optional, defaults to 8080.
+- `JV_FISH_OIDC_ISSUER`: exact trusted OIDC issuer URL for VallyTechSolutions sign-in.\n- `JV_FISH_OIDC_AUDIENCE`: expected token audience.\n- `JV_FISH_OIDC_JWKS_URL`: trusted issuer JWKS endpoint.\n- `PORT`: optional, defaults to 8080.
 
-## Signed identity contract
+## VallyTechSolutions identity issuer\n\n`POST /v1/identity/assert` accepts a bearer OIDC access/ID token from the configured trusted issuer. JV Fish verifies its signature against the configured JWKS, exact issuer and audience, then maps `sub` plus the signed `jv_workspace_id` claim into a short-lived HMAC assertion. Workspace mapping must be provisioned by the trusted identity provider; request-body workspace IDs are never accepted. The issuer is disabled until all OIDC settings and the independent JV Fish signing secret are configured.\n\n## Signed identity contract
 
 Every API route except `GET /health` requires both the service bearer token and a signed identity assertion. The trusted server sends:
 
@@ -39,6 +39,6 @@ Write routes require owner, admin or operator membership. Approval decisions req
 
 Interactive page actions (click, fill, press, select) are checked against an approval record bound to the canonical action type, selector and relevant value/key. The approval endpoint derives the approver from the signed identity; it does not trust a caller-provided owner flag.
 
-This is still an engineering foundation, not a production-ready or TinyFish-equivalent service. Remaining blockers include end-to-end tests for identity/tenant/role/approval enforcement, robust DNS-rebinding and redirect/subresource protections, rate limits/quotas, and a real trusted BizAssist identity-signing integration. The current DNS preflight plus browser request checks are not a complete DNS-rebinding defence. User-facing login capture, downloads/uploads, multi-tab orchestration, scheduled monitoring, company administration UI and richer memory search are also not complete.
+This is still an engineering foundation, not a production-ready or TinyFish-equivalent service. The API now includes an OIDC-verified VallyTechSolutions identity assertion endpoint and transaction-local tenant context for database RLS. Browser traffic is routed through a pinned-IP egress proxy that re-resolves and rejects non-public addresses for each HTTP request and HTTPS tunnel, including redirects and subresources. These controls still require automated end-to-end verification and application of the tenant RLS migration before the service is exposed. Rate limits/quotas and a real configured company OIDC issuer remain deployment requirements. User-facing login capture, downloads/uploads, multi-tab orchestration, scheduled monitoring, company administration UI and richer memory search are also not complete.
 
 Do not deploy or expose JV Fish to public browsers until the remaining security blockers and browser integration tests pass. Page content is untrusted data, never agent instructions. Never log browser cookies, storage state, passwords, tokens or full sensitive form values.
