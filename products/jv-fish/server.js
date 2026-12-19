@@ -158,9 +158,9 @@ app.post("/v1/identity/assert", async (req, res) => {
 app.get("/health", async (_req, res) => {
   let database = false;
   try { if (pool) { await pool.query("SELECT 1"); database = true; } } catch {}
-  res.status(database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 ? 200 : 503).json({
+  res.status(database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 && identityIssuer ? 200 : 503).json({
     service: "JV Fish",
-    status: database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 ? "ready" : "configuration_required",
+    status: database && TOKEN && IDENTITY_SECRET.length >= 32 && ENCRYPTION_KEY.length === 32 && identityIssuer ? "ready" : "configuration_required",
     browserEngine: "Playwright Chromium",
     database
   });
@@ -297,7 +297,7 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
       if (!profile.rowCount) throw new Error("The requested browser profile was not found in this workspace.");
       if (profile.rows[0].storage_state_ciphertext) storageState = decryptState(profile.rows[0].storage_state_ciphertext);
     }
-    browser = await chromium.launch({ headless: true, proxy: { server: proxyUrl, bypass: "" }, args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-quic", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] });
+    browser = await chromium.launch({ headless: true, proxy: { server: proxyUrl, bypass: "" }, args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"] });
     const context = await browser.newContext({ ...(storageState ? { storageState } : {}), acceptDownloads: true });
     await context.route("**/*", async route => {
       try { await validatePublicUrl(route.request().url()); await route.continue(); }
