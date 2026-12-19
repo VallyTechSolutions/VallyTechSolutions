@@ -27,20 +27,9 @@ jobs:
           cp mobile-developer/neon-function/index.mjs bundle/index.mjs
           cp mobile-developer/server.js bundle/server.js
           sed -i "s#from '../server.js'#from './server.js'#" bundle/index.mjs
-          node <<'NODE'
-          const fs = require('node:fs');
-          const file = 'bundle/index.mjs';
-          let source = fs.readFileSync(file, 'utf8');
-          source = source.replace("import archiver from 'archiver';", [
-            "import { createRequire } from 'node:module';",
-            "const require = createRequire(import.meta.url);",
-            "const archiver = require('archiver');"
-          ].join('\n'));
-          fs.writeFileSync(file, source);
-          NODE
           cd bundle
           npm init -y >/dev/null
-          npm install --omit=dev --no-audit --no-fund pg archiver
+          npm install --omit=dev --no-audit --no-fund pg fflate
           node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Function bundle imports successfully'); })"
           zip -qr ../mobiledevapi-bundle.zip .
           cd ..
