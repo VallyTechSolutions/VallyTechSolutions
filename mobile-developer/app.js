@@ -189,7 +189,7 @@ $('runMode').addEventListener('click', async () => {
   }
 });
 $('newProject').addEventListener('click', () => {
-  Object.assign(files, defaults); nativeFiles = null; currentProjectId = null;
+  Object.assign(files, defaults); nativeFiles = null; currentProjectId = null; $('exportProject').hidden = true;
   $('idea').value = ''; $('changeRequest').value = ''; $('changeRequest').hidden = true; $('changeRequestLabel').hidden = true; $('projectTitle').textContent = 'Untitled mobile project';
   $('runMode').textContent = 'Generate app with AI'; $('previewPanel').hidden = true; current = 'html'; showFile();
   showResult('New project', 'A fresh workspace is ready. Use Generate app with AI after the independent server is connected and you are signed in.');
@@ -202,6 +202,7 @@ $('saveProject').addEventListener('click', async () => {
       const path = currentProjectId ? '/api/projects/' + currentProjectId : '/api/projects';
       const data = await api(path, {method:currentProjectId ? 'PUT' : 'POST',body:JSON.stringify({name,files:nativeFiles})});
       currentProjectId = data.project.id;
+      $('exportProject').hidden = false;
       $('editorStatus').textContent = 'Saved to your account';
       await loadProjects();
       return showResult('Project saved securely', 'Saved to your authenticated Mobile Developer account. This is separate from BizAssist and VallyTech Cloud.');
@@ -216,6 +217,24 @@ $('saveProject').addEventListener('click', async () => {
 $('signIn').addEventListener('click', () => authenticate(false));
 $('createAccount').addEventListener('click', () => authenticate(true));
 $('projectList').addEventListener('change', () => openSavedProject($('projectList').value));
+$('exportProject').addEventListener('click', async () => {
+  if (!currentProjectId || !API_BASE) return;
+  try {
+    const response = await fetch(API_BASE + '/api/projects/' + currentProjectId + '/export', {credentials:'include'});
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Project export failed.');
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = 'vallytech-mobile-project.zip';
+    document.body.appendChild(link); link.click(); link.remove();
+    URL.revokeObjectURL(objectUrl);
+    showResult('Project source exported', 'Your saved Expo project files were packaged into a ZIP archive.');
+  } catch (error) { showResult('Export failed', error.message); }
+});
 $('signOut').addEventListener('click', async () => {
   try { await api('/api/auth/logout',{method:'POST',body:'{}'}); signedInUser=null; await refreshAccount(); showResult('Signed out','Your local project copy remains in this browser.'); }
   catch (error) { showResult('Sign out failed',error.message); }
