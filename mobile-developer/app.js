@@ -196,11 +196,11 @@ async function generateProject() {
   persistCurrentEditor();
   $('runMode').disabled = true;
   $('runMode').textContent = 'Generating…';
-  showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 70-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
+  showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 120-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
   try {
     const data = await api('/api/generate', {
       method:'POST',
-      signal: AbortSignal.timeout(70000),
+      signal: AbortSignal.timeout(120000),
       body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})
     });
     if (!data.files || typeof data.files !== 'object' || !data.files['App.tsx'] || !data.files['package.json']) {
@@ -230,7 +230,7 @@ async function generateProject() {
     showResult('AI project generated', 'The AI model returned ' + Object.keys(nativeFiles).length + ' validated project files, including App.tsx and package.json. ' + cloudSaveMessage);
   } catch (error) {
     const message = error.name === 'TimeoutError' || error.name === 'AbortError'
-      ? 'The AI model did not finish within 70 seconds. Your starter project is unchanged. Please retry once; if it repeats, the provider is unavailable rather than the workspace being stuck.'
+      ? 'The AI model did not finish within 120 seconds. Your starter project is unchanged. Please retry once; if it repeats, the provider is unavailable rather than the workspace being stuck.'
       : error.message;
     showResult('Generation could not complete', message);
   } finally {
