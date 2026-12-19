@@ -1,0 +1,9 @@
+{
+  "name": "vallytech-mobile-developer-workspace",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Independent VallyTechSolutions Mobile Developer workspace",
+  "scripts": {
+    "test": "node --test mobile-developer/checks.test.cjs"
+  }
+}
