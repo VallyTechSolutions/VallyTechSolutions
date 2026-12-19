@@ -61,7 +61,7 @@ function setMode(next) {
   $('modeHint').textContent = hints[mode];
 }
 function diagnostics() {
-  if (nativeFiles) return window.MobileProjectChecks.analyzeNative(nativeFiles);;
+  return nativeFiles ? window.MobileProjectChecks.analyzeNative(nativeFiles) : window.MobileProjectChecks.analyze(files);
 }
 function openPreview() {
   if (nativeFiles) {
@@ -157,7 +157,7 @@ async function generateProject() {
     $('runMode').textContent = 'Apply AI change';
     showResult('AI project generated', 'The configured server-side model returned ' + Object.keys(nativeFiles).length + ' project files. Review the files, describe further changes, then save the project to your account. Native build and device testing are separate release checks.');
   } catch (error) { showResult('Generation could not complete', error.message); }
-  finally { $('runMode').disabled = false; $('runMode').textContent = 'Generate app with AI'; }
+  finally { $('runMode').disabled = false; $('runMode').textContent = nativeFiles ? 'Apply AI change' : 'Generate app with AI'; }
 }
 document.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('.file-tab').forEach(b => b.addEventListener('click', () => {
