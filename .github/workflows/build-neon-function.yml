@@ -1,5 +1,12 @@
 name: Build Mobile Developer Neon Function
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile-developer/neon-function/**'
+      - 'mobile-developer/server.js'
+      - 'package.json'
+      - '.github/workflows/build-neon-function.yml'
   push:
     branches: [main]
     paths:
