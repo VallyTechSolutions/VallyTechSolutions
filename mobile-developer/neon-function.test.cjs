@@ -205,7 +205,7 @@ test('AI assistance calls the configured OpenRouter-compatible server endpoint',
 test('generation normalizes a copied Bearer prefix and returns validated Expo files', async t => {
   let captured;
   const { call } = await setup(t, {
-    env: { MODEL_API_KEY: '  Bearer test-secret\\n', MODEL_NAME: 'test-model' },
+    env: { MODEL_API_KEY: '  Bearer test-secret  ', MODEL_NAME: 'test-model' },
     fetchImpl: async (url, init) => {
       captured = { url, init };
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ files: {
