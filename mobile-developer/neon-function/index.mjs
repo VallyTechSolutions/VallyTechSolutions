@@ -54,7 +54,7 @@ function validEmail(email) {
   return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 function checkedFiles(files) {
-  try { return checkedFiles(files); }
+  try { return validateProjectFiles(files); }
   catch (error) { error.status = 400; throw error; }
 }
 function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
