@@ -202,7 +202,7 @@ async function generateProject() {
     const stages = currentProjectId || requestedChange
       ? [{label:'Applying your requested change',instruction:requestedChange || 'Make one focused improvement to the existing Expo app. Return only changed files.'}]
       : [
-          {label:'Building the Expo foundation',instruction:'STAGE 1 OF 2. Generate ONLY App.tsx and package.json. App.tsx must be a complete, polished, working Expo React Native app implementing the user's brief. Keep the code concise. package.json must be valid and runnable. Return exactly these two files in the JSON files object. Do not generate README, app.json, tsconfig or any other files in this stage.'},
+          {label:'Building the Expo foundation',instruction:"STAGE 1 OF 2. Generate ONLY App.tsx and package.json. App.tsx must be a complete, polished, working Expo React Native app implementing the user's brief. Keep the code concise. package.json must be valid and runnable. Return exactly these two files in the JSON files object. Do not generate README, app.json, tsconfig or any other files in this stage."},
           {label:'Preparing project setup files',instruction:'STAGE 2 OF 2. The working App.tsx and package.json already exist. Generate ONLY app.json, tsconfig.json and README.md with valid Expo setup and run instructions. Do not repeat or modify App.tsx or package.json. Return exactly these three files in the JSON files object.'}
         ];
     let cloudSaveMessage = 'Cloud saving has not yet been verified.';
