@@ -1,0 +1,31 @@
+name: Build Mobile Developer Neon Function
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile-developer/neon-function/**'
+      - 'mobile-developer/server.js'
+      - 'package.json'
+      - '.github/workflows/build-neon-function.yml'
+  workflow_dispatch:
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts
+      - run: npm install --no-save esbuild
+      - name: Bundle Neon Function
+        run: |
+          mkdir -p dist
+          npx esbuild mobile-developer/neon-function/index.mjs --bundle --platform=node --target=node24 --format=esm --outfile=dist/index.mjs --banner:js='import{createRequire}from"node:module";import{fileURLToPath}from"node:url";import{dirname}from"node:path";const require=createRequire(import.meta.url);const __filename=fileURLToPath(import.meta.url);const __dirname=dirname(__filename);'
+          cd dist
+          zip -j ../mobile-developer-neon-function.zip index.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-developer-neon-function
+          path: mobile-developer-neon-function.zip
+          retention-days: 1
