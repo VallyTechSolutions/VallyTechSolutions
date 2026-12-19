@@ -5,8 +5,8 @@
   "description": "Independent VallyTechSolutions Mobile Developer workspace and API",
   "scripts": {
     "start": "node mobile-developer/server-entry.js",
-    "test": "node --test mobile-developer/checks.test.cjs mobile-developer/server.test.cjs",
-    "check": "node --check mobile-developer/app.js && node --check mobile-developer/checks.js && node --check mobile-developer/server.js && node --check mobile-developer/server-entry.js"
+    "test": "node --test mobile-developer/checks.test.cjs mobile-developer/server.test.cjs mobile-developer/neon-function.test.cjs",
+    "check": "node --check mobile-developer/app.js && node --check mobile-developer/checks.js && node --check mobile-developer/server.js && node --check mobile-developer/server-entry.js && node --check mobile-developer/neon-function/index.mjs"
   },
   "engines": {
     "node": ">=22"
