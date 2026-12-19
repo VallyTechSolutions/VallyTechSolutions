@@ -181,7 +181,10 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
       return res.end();
     }
     try {
-      if (url.pathname === '/api/health' && req.method === 'GET') return send(200, { ok: true, product: 'VallyTech Mobile Developer' });
+      if (url.pathname === '/api/health' && req.method === 'GET') {
+        await pool.query('SELECT 1');
+        return send(200, { ok: true, database: true, product: 'VallyTech Mobile Developer' });
+      }
 
       if (url.pathname === '/api/auth/register' && req.method === 'POST') {
         const body = await readBody(req);
