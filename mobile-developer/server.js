@@ -128,7 +128,6 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 
   async function requireUser(req, res) {
     const user = await sessionUser(req);
-    if (!user) send(401, { error: 'Please sign in to continue.' });
     return user;
   }
 
@@ -167,7 +166,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
     const url = new URL(req.url, 'http://localhost');
     const origin = req.headers.origin;
     const allowedOrigin = env.APP_ORIGIN;
-    if (origin && allowedOrigin && origin !== allowedOrigin) return send(403, { error: 'Origin is not allowed.' });
+    if (origin && allowedOrigin && origin !== allowedOrigin) return json(res, 403, { error: 'Origin is not allowed.' });
     const corsHeaders = origin && allowedOrigin === origin ? {
       'access-control-allow-origin': origin,
       'access-control-allow-credentials': 'true',
@@ -176,7 +175,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
       'access-control-max-age': '600',
       'vary': 'Origin'
     } : {};
-    const send = (status, payload, headers = {}) => send(status, payload, { ...corsHeaders, ...headers });
+    const send = (status, payload, headers = {}) => json(res, status, payload, { ...corsHeaders, ...headers });
     if (req.method === 'OPTIONS') {
       res.writeHead(204, corsHeaders);
       return res.end();
@@ -233,7 +232,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 
       if (url.pathname === '/api/projects' && req.method === 'GET') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const result = await pool.query('SELECT id,name,updated_at FROM projects WHERE owner_id=$1 ORDER BY updated_at DESC', [user.id]);
         return send(200, { projects: result.rows });
       }
