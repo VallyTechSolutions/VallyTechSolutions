@@ -199,12 +199,14 @@ async function generateProject() {
   showResult('Generating your Expo app', 'Connecting to the configured free AI model. This request has a 120-second limit. Your starter files will remain unchanged unless valid generated project files are returned.');
   try {
     const requestedChange = $('changeRequest').value.trim();
-    const stages = currentProjectId || requestedChange
-      ? [{label:'Applying your requested change',instruction:requestedChange || 'Make one focused improvement to the existing Expo app. Return only changed files.'}]
+    const isNewProject = !currentProjectId && !requestedChange;
+    const stages = !isNewProject
+      ? [{key:'edit',label:'Applying your requested change',instruction:requestedChange || 'Make one focused improvement to the existing Expo app. Return only changed files.'}]
       : [
-          {label:'Building the Expo foundation',instruction:"STAGE 1 OF 2. Generate ONLY App.tsx and package.json. App.tsx must be a complete, polished, working Expo React Native app implementing the user's brief. Keep the code concise. package.json must be valid and runnable. Return exactly these two files in the JSON files object. Do not generate README, app.json, tsconfig or any other files in this stage."},
-          {label:'Preparing project setup files',instruction:'STAGE 2 OF 2. The working App.tsx and package.json already exist. Generate ONLY app.json, tsconfig.json and README.md with valid Expo setup and run instructions. Do not repeat or modify App.tsx or package.json. Return exactly these three files in the JSON files object.'}
+          {key:'foundation',label:'Building the Expo foundation',instruction:"STAGE 1 OF 2. Generate ONLY App.tsx and package.json. App.tsx must be a complete, polished, working Expo React Native app implementing the user's brief. Keep code concise and use only core Expo/React Native components unless essential. package.json must be valid and runnable. Return exactly these two files in the JSON files object. Do not generate README, app.json, tsconfig or any other files."},
+          {key:'setup',label:'Preparing project setup files',instruction:'STAGE 2 OF 2. The saved App.tsx and package.json already exist. Generate ONLY app.json, tsconfig.json and README.md with concise valid Expo setup and run instructions. Do not repeat or modify App.tsx or package.json. Return exactly these three files in the JSON files object.'}
         ];
+    if (isNewProject) nativeFiles = {};
     let cloudSaveMessage = 'Cloud saving has not yet been verified.';
     for (let stageIndex=0; stageIndex<stages.length; stageIndex++) {
       const stage = stages[stageIndex];
@@ -213,7 +215,7 @@ async function generateProject() {
       const data = await api('/api/generate', {
         method:'POST',
         signal: AbortSignal.timeout(80000),
-        body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:stage.instruction})
+        body:JSON.stringify({idea,files:Object.keys(nativeFiles).length ? nativeFiles : undefined,instruction:stage.instruction,stage:stage.key})
       });
       if (!data.files || typeof data.files !== 'object' || !Object.keys(data.files).length) {
         throw new Error('The AI returned no project files for ' + stage.label.toLowerCase() + '. Earlier completed stages are preserved.');
