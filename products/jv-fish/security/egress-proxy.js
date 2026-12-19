@@ -58,6 +58,7 @@ function createPinnedEgressProxy() {
         headers: { ...req.headers, host: target.host },
         servername: target.protocol === "https:" ? target.hostname : undefined,
         rejectUnauthorized: true,
+        checkServerIdentity: (_hostname, certificate) => tls.checkServerIdentity(target.hostname, certificate),
         timeout: 30000
       }, upstreamResponse => {
         res.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers);
