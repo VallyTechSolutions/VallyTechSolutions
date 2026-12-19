@@ -35,11 +35,11 @@ jobs:
           cd ..
           node --test mobile-developer/neon-function.test.cjs
           cd bundle
-          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --format=esm --target=node24 --minify --outfile=dist.mjs
-          mv dist.mjs index.mjs
+          ./node_modules/.bin/esbuild index.mjs --bundle --platform=node --format=cjs --target=node24 --minify --outfile=index.cjs
+          printf "import bundled from './index.cjs';\\nexport const createHandler = bundled.createHandler;\\nexport default bundled.default;\\n" > index.mjs
           rm -rf node_modules package.json package-lock.json server.js
-          node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.default.fetch !== 'function') process.exit(2); console.log('Self-contained Neon function imports successfully'); })"
-          zip -qr ../mobiledevapi-bundle.zip index.mjs
+          node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Self-contained Neon function imports successfully'); })"
+          zip -qr ../mobiledevapi-bundle.zip index.mjs index.cjs
           cd ..
           unzip -l mobiledevapi-bundle.zip
       - uses: actions/upload-artifact@v4
