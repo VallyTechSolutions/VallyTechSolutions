@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: vallytech-mobile-developer
+    runtime: static
+    repo: https://github.com/VallyTechSolutions/VallyTechSolutions
+    branch: main
+    rootDir: mobile-developer
+    buildCommand: ""
+    staticPublishPath: .
+    autoDeployTrigger: commit
+    renderSubdomainPolicy: enabled
