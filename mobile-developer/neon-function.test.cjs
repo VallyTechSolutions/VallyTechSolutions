@@ -124,3 +124,25 @@ test('Neon handler never pretends AI is available without provider credentials',
   assert.equal(result.response.status, 503);
   assert.match(result.data.error, /AI generation is not configured yet/);
 });
+
+
+test('Neon handler exports a saved project as a ZIP stream', async t => {
+  const { call } = await setup(t);
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'exporter@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const created = await call('/api/projects', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Export test', files: { 'App.tsx': 'export default function App(){return null;}', 'README.md': '# Export test' } })
+  });
+  assert.equal(created.response.status, 201);
+  const exported = await call('/api/projects/' + created.data.project.id + '/export', { headers: { cookie } });
+  assert.equal(exported.response.status, 200);
+  assert.equal(exported.response.headers.get('content-type'), 'application/zip');
+  const bytes = new Uint8Array(await exported.response.arrayBuffer());
+  assert.ok(bytes.length > 40, 'ZIP response should contain a non-empty archive');
+  assert.equal(bytes[0], 0x50);
+  assert.equal(bytes[1], 0x4b);
+});
