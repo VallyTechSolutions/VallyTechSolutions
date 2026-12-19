@@ -102,9 +102,37 @@ async function refreshAccount() {
     $('signIn').hidden = !!signedInUser;
     $('createAccount').hidden = !!signedInUser;
     $('signOut').hidden = !signedInUser;
+    if (signedInUser) await loadProjects(); else $('projectList').hidden = true;
   } catch (error) {
     $('accountStatus').textContent = 'Account service unavailable: ' + error.message;
   }
+}
+async function loadProjects() {
+  try {
+    const data = await api('/api/projects');
+    const select = $('projectList');
+    select.innerHTML = '<option value="">Choose a saved project</option>';
+    data.projects.forEach(project => {
+      const option = document.createElement('option');
+      option.value = project.id; option.textContent = project.name;
+      select.appendChild(option);
+    });
+    select.hidden = !data.projects.length;
+    if (currentProjectId) select.value = currentProjectId;
+  } catch (error) { $('accountStatus').textContent = 'Could not load saved projects: ' + error.message; }
+}
+async function openSavedProject(id) {
+  if (!id) return;
+  try {
+    const data = await api('/api/projects/' + id);
+    nativeFiles = data.project.files; currentProjectId = data.project.id;
+    $('projectTitle').textContent = data.project.name;
+    $('idea').value = data.project.name;
+    $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
+    current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
+    showFile();
+    showResult('Project opened', 'Loaded the saved project from your private Mobile Developer account.');
+  } catch (error) { showResult('Could not open project', error.message); }
 }
 async function authenticate(register) {
   try {
@@ -127,13 +155,16 @@ async function generateProject() {
   $('runMode').disabled = true;
   $('runMode').textContent = 'Generating…';
   try {
-    const data = await api('/api/generate', {method:'POST',body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:nativeFiles ? 'Create the requested application or improve the existing project.' : 'Create the first complete working application.'})});
+    const data = await api('/api/generate', {method:'POST',body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})});
     nativeFiles = data.files;
     current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
     currentProjectId = null;
     $('projectTitle').textContent = idea.slice(0,36);
+    $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
     showFile();
-    showResult('AI project generated', 'The configured server-side model returned ' + Object.keys(nativeFiles).length + ' project files. Review the files, then save the project to your account. Native build and device testing are separate release checks.');
+    $('changeRequest').value = '';
+    $('runMode').textContent = 'Apply AI change';
+    showResult('AI project generated', 'The configured server-side model returned ' + Object.keys(nativeFiles).length + ' project files. Review the files, describe further changes, then save the project to your account. Native build and device testing are separate release checks.');
   } catch (error) { showResult('Generation could not complete', error.message); }
   finally { $('runMode').disabled = false; $('runMode').textContent = 'Generate app with AI'; }
 }
@@ -168,8 +199,8 @@ $('runMode').addEventListener('click', async () => {
 });
 $('newProject').addEventListener('click', () => {
   Object.assign(files, defaults); nativeFiles = null; currentProjectId = null;
-  $('idea').value = ''; $('projectTitle').textContent = 'Untitled mobile project';
-  $('previewPanel').hidden = true; current = 'html'; showFile();
+  $('idea').value = ''; $('changeRequest').value = ''; $('changeRequest').hidden = true; $('changeRequestLabel').hidden = true; $('projectTitle').textContent = 'Untitled mobile project';
+  $('runMode').textContent = 'Generate app with AI'; $('previewPanel').hidden = true; current = 'html'; showFile();
   showResult('New project', 'A fresh workspace is ready. Use Generate app with AI after the independent server is connected and you are signed in.');
 });
 $('saveProject').addEventListener('click', async () => {
@@ -181,6 +212,7 @@ $('saveProject').addEventListener('click', async () => {
       const data = await api(path, {method:currentProjectId ? 'PUT' : 'POST',body:JSON.stringify({name,files:nativeFiles})});
       currentProjectId = data.project.id;
       $('editorStatus').textContent = 'Saved to your account';
+      await loadProjects();
       return showResult('Project saved securely', 'Saved to your authenticated Mobile Developer account. This is separate from BizAssist and VallyTech Cloud.');
     } catch (error) { return showResult('Cloud save unavailable', error.message); }
   }
@@ -192,6 +224,7 @@ $('saveProject').addEventListener('click', async () => {
 });
 $('signIn').addEventListener('click', () => authenticate(false));
 $('createAccount').addEventListener('click', () => authenticate(true));
+$('projectList').addEventListener('change', () => openSavedProject($('projectList').value));
 $('signOut').addEventListener('click', async () => {
   try { await api('/api/auth/logout',{method:'POST',body:'{}'}); signedInUser=null; await refreshAccount(); showResult('Signed out','Your local project copy remains in this browser.'); }
   catch (error) { showResult('Sign out failed',error.message); }
