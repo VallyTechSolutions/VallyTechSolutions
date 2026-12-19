@@ -155,6 +155,10 @@ app.post("/v1/identity/assert", async (req, res) => {
   return identityIssuer(req, res);
 });
 
+app.get("/health/live", (_req, res) => {
+  return res.status(200).json({ service: "JV Fish", status: "alive" });
+});
+
 app.get("/health", async (_req, res) => {
   let database = false;
   let databaseErrorCode = null;
