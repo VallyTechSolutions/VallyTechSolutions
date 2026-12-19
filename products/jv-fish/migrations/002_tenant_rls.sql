@@ -1,17 +1,19 @@
--- JV Fish tenant isolation. Apply only after the API sets app.workspace_id/app.user_id
--- transaction-locally for every tenant-scoped query.
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'jv_fish_workspaces','jv_fish_workspace_members','jv_fish_browser_profiles',
-    'jv_fish_browser_tasks','jv_fish_browser_events','jv_fish_approvals',
-    'jv_fish_memory_records'
-  ] LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
-  END LOOP;
-END $$;
+ALTER ROLE jv_fish_app NOBYPASSRLS;
+
+ALTER TABLE jv_fish_workspaces ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_workspaces FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_workspace_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_workspace_members FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_profiles FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_tasks FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_browser_events FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_approvals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_approvals FORCE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_memory_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jv_fish_memory_records FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY jv_fish_workspace_scope ON jv_fish_workspaces
   USING (id::text = current_setting('app.workspace_id', true))
