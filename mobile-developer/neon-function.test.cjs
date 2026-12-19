@@ -200,3 +200,54 @@ test('AI assistance calls the configured OpenRouter-compatible server endpoint',
   assert.equal(captured.init.headers.authorization, 'Bearer test-secret');
   assert.match(captured.init.body, /test-model/);
 });
+
+
+test('generation normalizes a copied Bearer prefix and returns validated Expo files', async t => {
+  let captured;
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: '  Bearer test-secret  ', MODEL_NAME: 'test-model' },
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ files: {
+        'App.tsx': 'export default function App(){return null;}',
+        'package.json': JSON.stringify({ name: 'generated-app', version: '1.0.0' })
+      } }) } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'generator@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/generate', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ idea: 'A small business app' })
+  });
+  assert.equal(result.response.status, 200);
+  assert.ok(result.data.files['App.tsx']);
+  assert.ok(result.data.files['package.json']);
+  assert.equal(captured.init.headers.authorization, 'Bearer test-secret');
+  assert.match(captured.init.body, /"max_tokens":6000/);
+});
+
+test('generation reports the provider reason for an authentication rejection without exposing the key', async t => {
+  const { call } = await setup(t, {
+    env: { MODEL_API_KEY: 'test-secret', MODEL_NAME: 'test-model' },
+    fetchImpl: async () => new Response(JSON.stringify({ error: { message: 'Invalid API key' } }), {
+      status: 401, headers: { 'content-type': 'application/json' }
+    })
+  });
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'authcheck@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/generate', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ idea: 'A small business app' })
+  });
+  assert.equal(result.response.status, 502);
+  assert.match(result.data.error, /Invalid API key/);
+  assert.match(result.data.error, /HTTP 401/);
+  assert.doesNotMatch(result.data.error, /test-secret/);
+});
