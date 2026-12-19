@@ -10,9 +10,9 @@ JV Fish is an independent VallyTechSolutions product. It is not part of BizAssis
 - `JV_FISH_SERVICE_TOKEN`: high-entropy internal service-to-service bearer token.
 - `JV_FISH_IDENTITY_SECRET`: independent high-entropy secret shared only with the VallyTechSolutions identity authority that issues JV Fish identity assertions. It is not a BizAssist secret and must never be exposed to browsers or users.
 - `JV_FISH_ENCRYPTION_KEY`: base64-encoded 32-byte AES-256-GCM key. Never commit or log it.
-- `JV_FISH_OIDC_ISSUER`: exact trusted OIDC issuer URL for VallyTechSolutions sign-in.\n- `JV_FISH_OIDC_AUDIENCE`: expected token audience.\n- `JV_FISH_OIDC_JWKS_URL`: trusted issuer JWKS endpoint.\n- `PORT`: optional, defaults to 8080.
+- `JV_FISH_OIDC_ISSUER`: Neon Auth issuer origin (the origin of `JV_FISH_OIDC_JWKS_URL`).\n- `JV_FISH_OIDC_AUDIENCE`: Neon Auth audience origin (same as issuer).\n- `JV_FISH_OIDC_JWKS_URL`: trusted issuer JWKS endpoint.\n- `PORT`: optional, defaults to 8080.
 
-## VallyTechSolutions identity issuer\n\n`POST /v1/identity/assert` accepts a bearer OIDC access/ID token from the configured trusted issuer. JV Fish verifies its signature against the configured JWKS, exact issuer and audience, then maps `sub` plus the signed `jv_workspace_id` claim into a short-lived HMAC assertion. Workspace mapping must be provisioned by the trusted identity provider; request-body workspace IDs are never accepted. The issuer is disabled until all OIDC settings and the independent JV Fish signing secret are configured.\n\n## Signed identity contract
+## VallyTechSolutions identity issuer\n\n`POST /v1/identity/assert` accepts a bearer Neon Auth JWT. JV Fish verifies its EdDSA signature against Neon Auth JWKS and checks exact issuer and audience. It then verifies the selected `workspaceId` against the authenticated user’s row in `jv_fish_workspace_members` under RLS before issuing a short-lived HMAC assertion. The request workspace ID is only a selection; it grants no access unless the database confirms membership. Public sign-up is disabled in the current Neon Auth configuration. The issuer remains disabled until the deployment secrets and Neon Auth settings are configured.\n\n## Signed identity contract
 
 Every API route except `GET /health` requires both the service bearer token and a signed identity assertion. The trusted server sends:
 
