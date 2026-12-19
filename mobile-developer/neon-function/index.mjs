@@ -198,7 +198,7 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
       completionTokens: Number.isFinite(data?.usage?.completion_tokens) ? data.usage.completion_tokens : null,
       promptTokens: Number.isFinite(data?.usage?.prompt_tokens) ? data.usage.prompt_tokens : null,
       outputLength: output.length,
-      startsWithJson: /^\\s*\\{/.test(output),
+      startsWithJson: /^\s*\{/.test(output),
       hasJsonFence: /\x60\x60\x60(?:json)?/i.test(output)
     };
     try {
