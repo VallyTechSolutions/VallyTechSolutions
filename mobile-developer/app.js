@@ -4,8 +4,43 @@ const defaults = {
   js: "document.querySelector('#start')?.addEventListener('click',()=>alert('Your app is ready to grow.'));"
 };
 const files = {...defaults};
-let nativeFiles = null;
-let current = 'html', mode = 'build', currentProjectId = null, signedInUser = null;
+const nativeStarterFiles = {
+  'App.tsx': `import React from 'react';
+import { SafeAreaView, StatusBar, StyleSheet, Text, Pressable, View } from 'react-native';
+
+export default function App() {
+  const [count, setCount] = React.useState(0);
+  return (
+    <SafeAreaView style={styles.screen}>
+      <StatusBar barStyle="dark-content" />
+      <View style={styles.card}>
+        <Text style={styles.eyebrow}>YOUR EXPO APP</Text>
+        <Text style={styles.title}>Your idea starts here.</Text>
+        <Text style={styles.body}>This is a real React Native starter screen. Describe your app and use the AI builder when the server is connected.</Text>
+        <Pressable accessibilityRole="button" onPress={() => setCount(value => value + 1)} style={styles.button}>
+          <Text style={styles.buttonText}>Tap count: {count}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#f2f5fa', justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: '#ffffff', borderRadius: 20, padding: 24, gap: 16, elevation: 2 },
+  eyebrow: { color: '#1769aa', fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
+  title: { color: '#10243a', fontSize: 28, fontWeight: '800' },
+  body: { color: '#53657a', fontSize: 16, lineHeight: 24 },
+  button: { backgroundColor: '#0b65b5', borderRadius: 12, padding: 14, alignItems: 'center' },
+  buttonText: { color: '#ffffff', fontSize: 16, fontWeight: '700' }
+});`,
+  'package.json': JSON.stringify({name:'my-vallytech-app',version:'1.0.0',private:true,main:'node_modules/expo/AppEntry.js',scripts:{start:'expo start',android:'expo start --android',ios:'expo start --ios',web:'expo start --web',typecheck:'tsc --noEmit'},dependencies:{expo:'~54.0.0',react:'19.1.0','react-native':'0.81.4'},devDependencies:{'@types/react':'~19.1.10',typescript:'~5.9.2'}},null,2),
+  'app.json': JSON.stringify({expo:{name:'My VallyTech App',slug:'my-vallytech-app',version:'1.0.0',orientation:'portrait',userInterfaceStyle:'light',splash:{backgroundColor:'#f2f5fa'},ios:{supportsTablet:true},android:{adaptiveIcon:{backgroundColor:'#f2f5fa'}},web:{bundler:'metro'}}},null,2),
+  'tsconfig.json': JSON.stringify({extends:'expo/tsconfig.base',compilerOptions:{strict:true}},null,2),
+  'README.md': '# My VallyTech Mobile App\n\nA native cross-platform Expo React Native starter project.\n\n## Run locally\n\n1. Install Node.js and npm.\n2. Run `npm install`.\n3. Run `npx expo start`.\n4. Open with Expo Go or a configured Android/iOS simulator.\n\nThis is a starter project, not an AI-generated app. AI generation, cloud accounts, and native build automation become available only after their independent services are connected and tested.\n'
+};
+let nativeFiles = {...nativeStarterFiles};
+let current = 'App.tsx', mode = 'build', currentProjectId = null, signedInUser = null;
 const API_BASE = String(window.VT_MOBILE_API_BASE || '').replace(/\/+$/, '');
 const $ = id => document.getElementById(id);
 const hints = {
@@ -189,10 +224,10 @@ $('runMode').addEventListener('click', async () => {
   }
 });
 $('newProject').addEventListener('click', () => {
-  Object.assign(files, defaults); nativeFiles = null; currentProjectId = null; $('exportProject').hidden = true;
+  Object.assign(files, defaults); nativeFiles = {...nativeStarterFiles}; currentProjectId = null; $('exportProject').hidden = true;
   $('idea').value = ''; $('changeRequest').value = ''; $('changeRequest').hidden = true; $('changeRequestLabel').hidden = true; $('projectTitle').textContent = 'Untitled mobile project';
-  $('runMode').textContent = 'Generate app with AI'; $('previewPanel').hidden = true; current = 'html'; showFile();
-  showResult('New project', 'A fresh workspace is ready. Use Generate app with AI after the independent server is connected and you are signed in.');
+  $('runMode').textContent = 'Generate app with AI'; $('previewPanel').hidden = true; current = 'App.tsx'; showFile();
+  showResult('New project', 'A fresh Expo React Native starter project is ready. This is a starter template, not AI generation. Connect the independent server and sign in to generate and save AI-built projects.');
 });
 $('saveProject').addEventListener('click', async () => {
   persistCurrentEditor();
