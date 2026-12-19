@@ -1,0 +1,41 @@
+name: Build Neon Mobile Developer function bundle
+on:
+  push:
+    branches:
+      - repair/mobiledevapi-dependency
+    paths:
+      - '.github/workflows/build-mobiledevapi.yml'
+      - 'mobile-developer/neon-function/**'
+      - 'mobile-developer/server.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Assemble self-contained Neon function bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bundle
+          cp mobile-developer/neon-function/index.mjs bundle/index.mjs
+          cp mobile-developer/server.js bundle/server.js
+          sed -i "s#from '../server.js'#from './server.js'#" bundle/index.mjs
+          cd bundle
+          npm init -y >/dev/null
+          npm install --omit=dev --no-audit --no-fund pg archiver
+          node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Function bundle imports successfully'); })"
+          cd ..
+          zip -qr mobiledevapi-bundle.zip bundle
+          unzip -l mobiledevapi-bundle.zip | head -35
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobiledevapi-bundle
+          path: mobiledevapi-bundle.zip
+          retention-days: 2
