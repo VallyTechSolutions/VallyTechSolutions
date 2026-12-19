@@ -80,6 +80,11 @@ test('Neon handler exposes health and rejects unapproved browser origins', async
   assert.equal(blocked.response.headers.get('vary'), 'Origin');
   const allowed = await call('/api/health', { headers: { origin: 'https://mobile.example.test' } });
   assert.equal(allowed.response.headers.get('access-control-allow-origin'), 'https://mobile.example.test');
+  const preflight = await call('/api/projects', { method: 'OPTIONS', headers: { origin: 'https://mobile.example.test', 'access-control-request-method': 'POST' } });
+  assert.equal(preflight.response.status, 204);
+  assert.equal(preflight.response.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(preflight.response.headers.get('access-control-allow-methods'), /POST/);
+  assert.equal(preflight.response.headers.get('access-control-allow-headers'), 'content-type');
 });
 
 test('Neon handler authenticates accounts and isolates each owner project', async t => {

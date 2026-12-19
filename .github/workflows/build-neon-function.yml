@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'mobile-developer/neon-function/**'
+      - 'mobile-developer/neon-function.test.cjs'
       - 'mobile-developer/server.js'
       - 'package.json'
       - '.github/workflows/build-neon-function.yml'
