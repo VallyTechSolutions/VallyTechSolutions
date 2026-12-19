@@ -1,8 +1,7 @@
 import { Pool } from 'pg';
 import { createHash, randomBytes, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
-import { Readable } from 'node:stream';
-import archiver from 'archiver';
+import { zipSync, strToU8 } from 'fflate';
 import serverModule from '../server.js';
 
 const { validateProjectFiles, hashPassword, verifyPassword, extractModelFiles, modelPrompt } = serverModule;
@@ -61,7 +60,7 @@ function sessionCookie(token, maxAge = SESSION_DAYS * 86400) {
   return COOKIE + '=' + token + '; HttpOnly; Secure; SameSite=None; Path=/; Max-Age=' + maxAge;
 }
 
-export function createHandler({ pool, env = process.env, fetchImpl = fetch, logger = console, archiveFactory = archiver } = {}) {
+export function createHandler({ pool, env = process.env, fetchImpl = fetch, logger = console } = {}) {
   const attempts = new Map();
 
   async function currentUser(request) {
@@ -177,12 +176,10 @@ export function createHandler({ pool, env = process.env, fetchImpl = fetch, logg
         if (exportMatch && request.method === 'GET') {
           const result = await pool.query('SELECT id,name,files FROM projects WHERE id=$1 AND owner_id=$2', [exportMatch[1], user.id]);
           if (!result.rows[0]) return send(404, { error: 'Project not found.' });
-          const archive = archiveFactory('zip', { zlib: { level: 9 } });
-          archive.on('error', error => logger.error?.('Project export failed:', error.message));
-          for (const [name, content] of Object.entries(checkedFiles(result.rows[0].files))) archive.append(content, { name });
-          const stream = Readable.toWeb(archive);
-          archive.finalize();
-          return new Response(stream, {
+          const files = checkedFiles(result.rows[0].files);
+          const zipEntries = Object.fromEntries(Object.entries(files).map(([name, content]) => [name, strToU8(content)]));
+          const archive = zipSync(zipEntries, { level: 6 });
+          return new Response(archive, {
             status: 200,
             headers: { ...(cors || {}), 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="vallytech-project-' + result.rows[0].id + '.zip"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
           });
