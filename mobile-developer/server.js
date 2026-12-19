@@ -15,6 +15,16 @@ function send(status, payload, headers = {}) {
   res.end(JSON.stringify(payload));
 }
 
+function json(res, status, payload, headers = {}) {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    ...headers
+  });
+  res.end(JSON.stringify(payload));
+}
+
 function safeEqual(a, b) {
   const aa = Buffer.from(String(a));
   const bb = Buffer.from(String(b));
@@ -327,4 +337,4 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
   });
 }
 
-module.exports = { createApp, validateProjectFiles, extractModelFiles, modelPrompt, hashPassword, verifyPassword };
+module.exports = { createApp, validateProjectFiles, extractModelFiles, modelPrompt, hashPassword, verifyPassword, json };
