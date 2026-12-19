@@ -340,3 +340,5 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 }
 
 module.exports = { createApp, validateProjectFiles, extractModelFiles, modelPrompt, hashPassword, verifyPassword, json };
+
+// Rebuild marker: Neon function dependencies are packaged at archive root.
