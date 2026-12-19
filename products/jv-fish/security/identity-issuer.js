@@ -5,7 +5,7 @@ const crypto = require("node:crypto");
 
 function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret, resolveMembership }) {
   if (!issuer || !jwksUrl || !signingSecret || Buffer.byteLength(signingSecret) < 32) {
-    throw new Error("OIDC issuer, audience, JWKS URL and a 32-byte JV Fish signing secret are required.");
+    throw new Error("OIDC issuer, JWKS URL and a 32-byte JV Fish signing secret are required.");
   }
   const jwksPromise = import("jose").then(({ createRemoteJWKSet }) => createRemoteJWKSet(new URL(jwksUrl)));
   return async function issueAssertion(req, res) {
