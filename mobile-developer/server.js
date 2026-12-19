@@ -239,7 +239,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
 
       if (url.pathname === '/api/projects' && req.method === 'POST') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const body = await readBody(req);
         const name = String(body.name || '').trim().slice(0, 100);
         const files = validateProjectFiles(body.files);
@@ -251,13 +251,13 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
       const projectMatch = url.pathname.match(/^\/api\/projects\/([0-9a-f-]{36})$/i);
       if (projectMatch && req.method === 'GET') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const result = await pool.query('SELECT id,name,files,updated_at FROM projects WHERE id=$1 AND owner_id=$2', [projectMatch[1], user.id]);
         return result.rows[0] ? send(200, { project: result.rows[0] }) : send(404, { error: 'Project not found.' });
       }
       if (projectMatch && req.method === 'PUT') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const body = await readBody(req);
         const files = validateProjectFiles(body.files);
         const name = String(body.name || '').trim().slice(0, 100);
@@ -267,14 +267,14 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
       }
       if (projectMatch && req.method === 'DELETE') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const result = await pool.query('DELETE FROM projects WHERE id=$1 AND owner_id=$2 RETURNING id', [projectMatch[1], user.id]);
         return result.rowCount ? send(200, { ok: true }) : send(404, { error: 'Project not found.' });
       }
 
       if (url.pathname === '/api/generate' && req.method === 'POST') {
         const user = await requireUser(req, res);
-        if (!user) return;
+        if (!user) return send(401, { error: 'Please sign in to continue.' });
         const ip = req.socket.remoteAddress || 'unknown';
         const now = Date.now();
         const recent = (attempts.get(ip) || []).filter(time => now - time < 60_000);
