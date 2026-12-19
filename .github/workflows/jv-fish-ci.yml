@@ -1,0 +1,32 @@
+name: JV Fish security and browser build
+on:
+  pull_request:
+    paths:
+      - "products/jv-fish/**"
+      - ".github/workflows/jv-fish-ci.yml"
+  push:
+    branches:
+      - feat/jv-fish-independent-platform
+    paths:
+      - "products/jv-fish/**"
+      - ".github/workflows/jv-fish-ci.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: products/jv-fish
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node --check server.js
+      - run: node --check security/egress-proxy.js
+      - run: node --check security/identity-issuer.js
+      - run: npm test
+      - name: Build Chromium browser image
+        run: docker build -t jv-fish-ci .
