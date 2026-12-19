@@ -2,7 +2,7 @@ app = "vallytech-jv-fish"
 primary_region = "jnb"
 
 [build]
-  dockerfile = "products/jv-fish/Dockerfile"
+  dockerfile = "Dockerfile.jv-fish"
 
 [env]
   NODE_ENV = "production"
