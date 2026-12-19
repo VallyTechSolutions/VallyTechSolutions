@@ -1,0 +1,126 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+
+function fakePool() {
+  const users = new Map(), sessions = new Map(), projects = new Map();
+  return {
+    async query(sql, values = []) {
+      if (sql === 'SELECT 1') return { rows: [{ '?column?': 1 }] };
+      if (sql.includes('INSERT INTO users')) {
+        const [email, password_salt, password_hash] = values;
+        if (users.has(email)) { const error = new Error('duplicate'); error.code = '23505'; throw error; }
+        const user = { id: crypto.randomUUID(), email, password_salt, password_hash };
+        users.set(email, user); return { rows: [{ id: user.id, email }] };
+      }
+      if (sql.includes('SELECT id,email,password_salt,password_hash FROM users')) {
+        const user = users.get(values[0]); return { rows: user ? [user] : [] };
+      }
+      if (sql.includes('INSERT INTO sessions')) {
+        sessions.set(values[1], { user_id: values[0] }); return { rows: [] };
+      }
+      if (sql.includes('SELECT u.id, u.email FROM sessions')) {
+        const session = sessions.get(values[0]);
+        const user = session && [...users.values()].find(item => item.id === session.user_id);
+        return { rows: user ? [{ id: user.id, email: user.email }] : [] };
+      }
+      if (sql.includes('DELETE FROM sessions')) {
+        const existed = sessions.delete(values[0]); return { rows: [], rowCount: existed ? 1 : 0 };
+      }
+      if (sql.includes('SELECT id,name,updated_at FROM projects')) {
+        return { rows: [...projects.values()].filter(p => p.owner_id === values[0]).map(({id,name,updated_at}) => ({id,name,updated_at})) };
+      }
+      if (sql.includes('INSERT INTO projects')) {
+        const [owner_id,name,files] = values;
+        const p = { id: crypto.randomUUID(), owner_id, name, files: JSON.parse(files), updated_at: new Date().toISOString() };
+        projects.set(p.id,p); return { rows: [p] };
+      }
+      if (sql.includes('SELECT id,name,files,updated_at FROM projects WHERE id=$1 AND owner_id=$2')) {
+        const p = projects.get(values[0]); return { rows: p && p.owner_id === values[1] ? [p] : [] };
+      }
+      if (sql.includes('UPDATE projects SET')) {
+        const [name,files,id,owner_id] = values; const p = projects.get(id);
+        if (!p || p.owner_id !== owner_id) return { rows: [] };
+        Object.assign(p,{name,files:JSON.parse(files)}); return { rows: [p] };
+      }
+      if (sql.includes('DELETE FROM projects')) {
+        const p = projects.get(values[0]);
+        if (!p || p.owner_id !== values[1]) return { rows: [], rowCount: 0 };
+        projects.delete(values[0]); return { rows: [{id:values[0]}], rowCount: 1 };
+      }
+      if (sql.includes('SELECT id,name,files FROM projects')) {
+        const p = projects.get(values[0]); return { rows: p && p.owner_id === values[1] ? [{id:p.id,name:p.name,files:p.files}] : [] };
+      }
+      throw new Error('Unexpected SQL in fake Neon pool: ' + sql);
+    }
+  };
+}
+
+async function setup(t, options = {}) {
+  const { createHandler } = await import('./neon-function/index.mjs');
+  const pool = options.pool || fakePool();
+  const handler = createHandler({ pool, env: { APP_ORIGIN: 'https://mobile.example.test', ...(options.env || {}) }, logger: { error() {} } });
+  const call = async (path, init = {}) => {
+    const response = await handler(new Request('https://function.example.test' + path, init));
+    const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
+    return { response, data, cookie: response.headers.get('set-cookie') };
+  };
+  return { call, pool };
+}
+
+test('Neon handler exposes health and rejects unapproved browser origins', async t => {
+  const { call } = await setup(t);
+  const health = await call('/api/health');
+  assert.equal(health.response.status, 200);
+  assert.equal(health.data.database, true);
+  const blocked = await call('/api/health', { headers: { origin: 'https://attacker.example' } });
+  assert.equal(blocked.response.status, 403);
+  const allowed = await call('/api/health', { headers: { origin: 'https://mobile.example.test' } });
+  assert.equal(allowed.response.headers.get('access-control-allow-origin'), 'https://mobile.example.test');
+});
+
+test('Neon handler authenticates accounts and isolates each owner project', async t => {
+  const { call } = await setup(t);
+  const register = async email => {
+    const result = await call('/api/auth/register', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password: 'a-very-secure-password' })
+    });
+    assert.equal(result.response.status, 201);
+    return result.cookie.split(';')[0];
+  };
+  const owner = await register('owner@example.com');
+  const other = await register('other@example.com');
+  const created = await call('/api/projects', {
+    method: 'POST', headers: { cookie: owner, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'First app', files: { 'App.tsx': 'export default function App(){return null;}' } })
+  });
+  assert.equal(created.response.status, 201);
+  const id = created.data.project.id;
+  const otherRead = await call('/api/projects/' + id, { headers: { cookie: other } });
+  assert.equal(otherRead.response.status, 404);
+  const ownerRead = await call('/api/projects/' + id, { headers: { cookie: owner } });
+  assert.equal(ownerRead.response.status, 200);
+  const duplicate = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'OWNER@example.com', password: 'a-very-secure-password' })
+  });
+  assert.equal(duplicate.response.status, 409);
+});
+
+test('Neon handler never pretends AI is available without provider credentials', async t => {
+  const { call } = await setup(t);
+  const registration = await call('/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'builder@example.com', password: 'a-very-secure-password' })
+  });
+  const cookie = registration.cookie.split(';')[0];
+  const result = await call('/api/generate', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ idea: 'A school transport app' })
+  });
+  assert.equal(result.response.status, 503);
+  assert.match(result.data.error, /AI generation is not configured yet/);
+});

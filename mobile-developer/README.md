@@ -24,3 +24,11 @@ Not yet implemented or connected: approved model credentials, dedicated producti
 
 ## Automated checks
 Run npm test from the repository root. The suite uses Node's built-in test runner and has no third-party package dependency.
+
+## Neon Function API adapter (review branch)
+
+A Web-standard Neon Functions adapter now mirrors the standalone Node API routes for health, account registration/sign-in/out, authenticated project CRUD/export, and server-side AI generation. It uses the independent Mobile Developer Postgres database and exact-origin credentialed CORS. Project file validation is shared with the Node API implementation.
+
+The adapter is in review only. It has not been deployed to Neon, and no public function URL is active. The Neon project remains on the Free plan. Before deployment, confirm the function bundle, runtime behavior, CORS origin, database connection, and Free-plan usage safeguards. Do not add model credentials until a no-cost provider is explicitly approved; without provider configuration, generation returns HTTP 503 rather than a fake result.
+
+Automated tests use a fake in-memory database and do not contact Neon or an AI provider. The export endpoint is covered by the same ownership check as project reads; native archive behavior still requires an integration test in the Neon runtime before production release.
