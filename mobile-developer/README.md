@@ -3,21 +3,24 @@
 A standalone VallyTechSolutions product workspace. It is not part of BizAssist.
 
 ## Current foundation
-- Mobile-first dark navy and blue interface with VallyTech yellow accents.
-- Build, Debug, Explain and Review workspace modes.
-- Starter HTML, CSS and JavaScript project files with editable source tabs.
-- Basic local static checks and project completeness review.
+- Mobile-first VallyTech workspace with editable HTML, CSS and JavaScript starter files.
+- Build, Debug, Explain, Review and isolated Preview modes.
+- Reusable structural diagnostics for HTML references, CSS/JavaScript brace balance, remote scripts, dynamic code execution and network usage.
+- Automated Node.js unit tests for the diagnostics (run npm test).
+- Isolated browser preview in a sandboxed iframe with a restrictive Content Security Policy.
 - Save and reload starter files in the same browser using local storage.
 
-## Current limitations
-This is the first front-end foundation, not a complete AI software development platform. It does not yet include AI code generation, backend services, user accounts, server-side project persistence, cloud sync, GitHub integration, device emulators, automated test runners or publishing. Browser-local saving is not VallyTech Cloud integration.
+## Honest capability boundary
+This is still a front-end foundation, not a complete AI mobile development platform. The Build action creates a local starter template; it does not generate an application with an AI model. The preview is a web preview, not an Android/iPhone emulator. Current diagnostics are structural checks, not a native compiler, dependency installer, full test runner, accessibility audit or security certification.
+
+Not yet implemented: AI generation and conversational edits, independent backend/API, customer accounts, server-side project storage, dependency resolution, native Android/iOS builds, device testing, signed release packages, store publishing and release approvals.
 
 ## Product boundaries
-- Separate VallyTechSolutions product and deployment.
-- No dependency on BizAssist runtime, database, credentials or billing.
+- Independent VallyTechSolutions product and deployment.
+- No BizAssist runtime, database, credentials, AI routing or billing dependency.
 - No payment collection or subscription checkout.
-- Any future VallyTech Cloud integration requires explicit design and authorization.
-- Production hosting and publishing require owner review and approval.
+- VallyTech Cloud remains separate; any future integration requires separate design and approval.
+- Publishing must require explicit owner/customer confirmation.
 
-## Run locally
-Open index.html in a modern browser. No build step is required for this initial static workspace.
+## Automated checks
+Run npm test from the repository root. The suite uses Node's built-in test runner and has no third-party package dependency.
