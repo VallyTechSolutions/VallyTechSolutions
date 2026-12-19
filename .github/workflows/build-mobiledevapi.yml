@@ -31,6 +31,9 @@ jobs:
           npm init -y >/dev/null
           npm install --omit=dev --no-audit --no-fund pg fflate
           node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Function bundle imports successfully'); })"
+          cd ..
+          node --test mobile-developer/neon-function.test.cjs
+          cd bundle
           zip -qr ../mobiledevapi-bundle.zip .
           cd ..
           unzip -l mobiledevapi-bundle.zip | head -35
