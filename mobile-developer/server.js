@@ -112,6 +112,12 @@ function modelPrompt({ idea, files, instruction }) {
   ].join('\n\n');
 }
 
+function createProjectArchive(files, archiveFactory = archiver) {
+  const archive = archiveFactory('zip', { zlib: { level: 9 } });
+  for (const [name, content] of Object.entries(validateProjectFiles(files))) archive.append(content, { name });
+  return archive;
+}
+
 function createApp({ pool, fetchImpl = fetch, env = process.env, logger = console, archiveFactory = archiver }) {
   if (!pool) throw new Error('A PostgreSQL pool is required.');
   const attempts = new Map();
@@ -266,14 +272,13 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
           'cache-control': 'no-store',
           'x-content-type-options': 'nosniff'
         });
-        const archive = archiveFactory('zip', { zlib: { level: 9 } });
+        const archive = createProjectArchive(project.files, archiveFactory);
         archive.on('error', error => {
           logger.error?.('Project export failed:', error.message);
           if (!res.headersSent) res.writeHead(500);
           res.end();
         });
         archive.pipe(res);
-        for (const [name, content] of Object.entries(validateProjectFiles(project.files))) archive.append(content, { name });
         archive.finalize();
         return;
       }
@@ -327,4 +332,4 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
   });
 }
 
-module.exports = { createApp, validateProjectFiles, extractModelFiles, modelPrompt, hashPassword, verifyPassword };
+module.exports = { createApp, createProjectArchive, validateProjectFiles, extractModelFiles, modelPrompt, hashPassword, verifyPassword };
