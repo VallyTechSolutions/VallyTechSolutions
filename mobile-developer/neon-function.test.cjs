@@ -77,6 +77,7 @@ test('Neon handler exposes health and rejects unapproved browser origins', async
   assert.equal(health.data.database, true);
   const blocked = await call('/api/health', { headers: { origin: 'https://attacker.example' } });
   assert.equal(blocked.response.status, 403);
+  assert.equal(blocked.response.headers.get('vary'), 'Origin');
   const allowed = await call('/api/health', { headers: { origin: 'https://mobile.example.test' } });
   assert.equal(allowed.response.headers.get('access-control-allow-origin'), 'https://mobile.example.test');
 });
