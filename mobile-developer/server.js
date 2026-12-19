@@ -166,7 +166,7 @@ function createApp({ pool, fetchImpl = fetch, env = process.env, logger = consol
     const url = new URL(req.url, 'http://localhost');
     const origin = req.headers.origin;
     const allowedOrigin = env.APP_ORIGIN;
-    if (origin && allowedOrigin && origin !== allowedOrigin) return json(res, 403, { error: 'Origin is not allowed.' });
+    if (origin && origin !== allowedOrigin) return json(res, 403, { error: 'Origin is not allowed.' });
     const corsHeaders = origin && allowedOrigin === origin ? {
       'access-control-allow-origin': origin,
       'access-control-allow-credentials': 'true',
