@@ -27,6 +27,7 @@ jobs:
           cp mobile-developer/neon-function/index.mjs bundle/index.mjs
           cp mobile-developer/server.js bundle/server.js
           sed -i "s#from '../server.js'#from './server.js'#" bundle/index.mjs
+          node -e "const fs=require('fs');const p='bundle/index.mjs';let s=fs.readFileSync(p,'utf8');s=s.replace(\"import archiver from 'archiver';\", \"import { createRequire } from 'node:module';\\nconst require = createRequire(import.meta.url);\\nconst archiver = require('archiver');\");fs.writeFileSync(p,s);"
           cd bundle
           npm init -y >/dev/null
           npm install --omit=dev --no-audit --no-fund pg archiver
