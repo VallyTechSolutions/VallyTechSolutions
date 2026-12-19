@@ -4,17 +4,50 @@ const defaults = {
   js: "document.querySelector('#start')?.addEventListener('click',()=>alert('Your app is ready to grow.'));"
 };
 const files = {...defaults};
-let current = 'html', mode = 'build';
+let nativeFiles = null;
+let current = 'html', mode = 'build', currentProjectId = null, signedInUser = null;
+const API_BASE = String(window.VT_MOBILE_API_BASE || '').replace(/\/+$/, '');
 const $ = id => document.getElementById(id);
 const hints = {
-  build: 'Create a starter project from your description.',
-  debug: 'Run basic checks on the selected source file.',
+  build: 'Describe your app and generate a real Expo React Native project.',
+  debug: 'Run structural diagnostics on the project files.',
   explain: 'Get a plain-language guide to the selected source.',
-  review: 'Check project files and common requirements.'
+  review: 'Check project structure and risky patterns.',
+  preview: 'Open the isolated web preview where supported. Native device preview is a later build milestone.'
 };
+async function api(path, options = {}) {
+  if (!API_BASE) throw new Error('The independent Mobile Developer API is not connected to this workspace yet.');
+  const response = await fetch(API_BASE + path, {
+    ...options,
+    credentials: 'include',
+    headers: {'content-type':'application/json', ...(options.headers || {})}
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'The server request failed (' + response.status + ').');
+  return data;
+}
+function activeFiles() { return nativeFiles || files; }
+function renderFileControls() {
+  const native = !!nativeFiles;
+  $('starterFileTabs').hidden = native;
+  $('projectFileSelect').hidden = !native;
+  if (native) {
+    const select = $('projectFileSelect');
+    select.innerHTML = '';
+    Object.keys(nativeFiles).sort().forEach(name => {
+      const option = document.createElement('option');
+      option.value = name; option.textContent = name; select.appendChild(option);
+    });
+    if (!nativeFiles[current]) current = Object.keys(nativeFiles).sort()[0];
+    select.value = current;
+  }
+}
 function showFile() {
-  $('codeEditor').value = files[current];
-  document.querySelectorAll('.file-tab').forEach(b => b.classList.toggle('active', b.dataset.file === current));
+  const source = activeFiles();
+  if (!source[current]) current = Object.keys(source)[0];
+  $('codeEditor').value = source[current] || '';
+  renderFileControls();
+  if (!nativeFiles) document.querySelectorAll('.file-tab').forEach(b => b.classList.toggle('active', b.dataset.file === current));
   $('editorStatus').textContent = 'Editing ' + current;
 }
 function showResult(title, body) {
@@ -24,78 +57,195 @@ function showResult(title, body) {
 function setMode(next) {
   mode = next;
   document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-  $('runMode').textContent = {build:'Generate starter',debug:'Check for issues',explain:'Explain this file',review:'Review project'}[mode];
+  $('runMode').textContent = {build:'Generate app with AI',debug:'Run project checks',explain:'Explain this file',review:'Review project',preview:'Open safe preview'}[mode];
   $('modeHint').textContent = hints[mode];
+}
+function diagnostics() {
+  if (nativeFiles) return window.MobileProjectChecks.analyzeNative(nativeFiles);;
+}
+function openPreview() {
+  if (nativeFiles) {
+    showResult('Native preview not available yet', 'This project contains Expo/React Native files. A real native preview requires the native build and device-preview pipeline, which is not connected yet.');
+    return;
+  }
+  const source = files.html.replace(/<link\b[^>]*href=["'][^"']*styles\.css["'][^>]*>/ig, '').replace(/<script\b[^>]*src=["'][^"']*app\.js["'][^>]*>\s*<\/script>/ig, '');
+  const style = '<style>' + files.css.replace(/<\/style/ig, '<\\/style') + '</style>';
+  const script = '<script>' + files.js.replace(/<\/script/ig, '<\\/script') + '<\/script>';
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+  let doc = source;
+  if (/<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, match => match + policy + style);
+  else doc = policy + style + doc;
+  if (/<\/body>/i.test(doc)) doc = doc.replace(/<\/body>/i, script + '</body>');
+  else doc += script;
+  $('appPreview').srcdoc = doc;
+  $('previewPanel').hidden = false;
+  $('previewPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function refreshAccount() {
+  if (!API_BASE) {
+    $('accountStatus').textContent = 'Account service not connected. Your work remains local to this browser until the independent backend is deployed.';
+    return;
+  }
+  try {
+    const data = await api('/api/auth/me');
+    signedInUser = data.user;
+    $('accountStatus').textContent = signedInUser ? 'Signed in as ' + signedInUser.email : 'Sign in or create an account to keep projects in your private workspace.';
+    $('signIn').hidden = !!signedInUser;
+    $('createAccount').hidden = !!signedInUser;
+    $('signOut').hidden = !signedInUser;
+    if (signedInUser) await loadProjects(); else $('projectList').hidden = true;
+  } catch (error) {
+    $('accountStatus').textContent = 'Account service unavailable: ' + error.message;
+  }
+}
+async function loadProjects() {
+  try {
+    const data = await api('/api/projects');
+    const select = $('projectList');
+    select.innerHTML = '<option value="">Choose a saved project</option>';
+    data.projects.forEach(project => {
+      const option = document.createElement('option');
+      option.value = project.id; option.textContent = project.name;
+      select.appendChild(option);
+    });
+    select.hidden = !data.projects.length;
+    if (currentProjectId) select.value = currentProjectId;
+  } catch (error) { $('accountStatus').textContent = 'Could not load saved projects: ' + error.message; }
+}
+async function openSavedProject(id) {
+  if (!id) return;
+  try {
+    const data = await api('/api/projects/' + id);
+    nativeFiles = data.project.files; currentProjectId = data.project.id;
+    $('projectTitle').textContent = data.project.name;
+    $('idea').value = data.project.name;
+    $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
+    current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
+    showFile();
+    showResult('Project opened', 'Loaded the saved project from your private Mobile Developer account.');
+  } catch (error) { showResult('Could not open project', error.message); }
+}
+async function authenticate(register) {
+  try {
+    const email = $('accountEmail').value.trim();
+    const password = $('accountPassword').value;
+    const data = await api(register ? '/api/auth/register' : '/api/auth/login', {method:'POST',body:JSON.stringify({email,password})});
+    signedInUser = data.user;
+    $('accountPassword').value = '';
+    await refreshAccount();
+    showResult(register ? 'Account created' : 'Signed in', 'Your private project workspace is ready. Project data is stored in the independent Mobile Developer service.');
+  } catch (error) { showResult('Account request failed', error.message); }
+}
+function persistCurrentEditor() { activeFiles()[current] = $('codeEditor').value; }
+async function generateProject() {
+  const idea = $('idea').value.trim();
+  if (!idea) return showResult('Add your app idea first', 'Describe what the app should do, who it helps and its main features.');
+  if (!API_BASE) return showResult('AI engine not connected', 'The workspace is ready for the server integration, but the independent API URL has not been configured. No fake or template result will be presented as AI generation.');
+  if (!signedInUser) return showResult('Sign in required', 'Create an account or sign in before generating and saving a private app project.');
+  persistCurrentEditor();
+  $('runMode').disabled = true;
+  $('runMode').textContent = 'Generating…';
+  try {
+    const data = await api('/api/generate', {method:'POST',body:JSON.stringify({idea,files:nativeFiles || undefined,instruction:$('changeRequest').value.trim() || (nativeFiles ? 'Improve the existing application based on the app brief.' : 'Create the first complete working application.')})});
+    nativeFiles = data.files;
+    current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
+    currentProjectId = null;
+    $('projectTitle').textContent = idea.slice(0,36);
+    $('changeRequest').hidden = false; $('changeRequestLabel').hidden = false;
+    showFile();
+    $('changeRequest').value = '';
+    $('runMode').textContent = 'Apply AI change';
+    showResult('AI project generated', 'The configured server-side model returned ' + Object.keys(nativeFiles).length + ' project files. Review the files, describe further changes, then save the project to your account. Native build and device testing are separate release checks.');
+  } catch (error) { showResult('Generation could not complete', error.message); }
+  finally { $('runMode').disabled = false; $('runMode').textContent = 'Generate app with AI'; }
 }
 document.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('.file-tab').forEach(b => b.addEventListener('click', () => {
-  files[current] = $('codeEditor').value;
-  current = b.dataset.file;
-  showFile();
+  persistCurrentEditor(); current = b.dataset.file; showFile();
 }));
+$('projectFileSelect').addEventListener('change', () => { persistCurrentEditor(); current = $('projectFileSelect').value; showFile(); });
 $('codeEditor').addEventListener('input', () => {
-  files[current] = $('codeEditor').value;
+  persistCurrentEditor();
   $('editorStatus').textContent = 'Unsaved edits';
 });
-$('runMode').addEventListener('click', () => {
-  files[current] = $('codeEditor').value;
-  const idea = $('idea').value.trim();
-  if (mode === 'build') {
-    if (!idea) { showResult('Add your app idea first', 'Describe what the app should do, who it helps and its main features.'); return; }
-    $('projectTitle').textContent = idea.slice(0, 36);
-    files.html = defaults.html.replace('My first app', idea.split(/[.!?]/)[0].slice(0, 48));
-    current = 'html';
-    showFile();
-    showResult('Starter workspace prepared', 'A basic HTML, CSS and JavaScript starter is loaded. This is a local template, not AI-generated production code. A connected generation service is a later development phase.');
-  } else if (mode === 'debug') {
-    const code = files[current], issues = [];
-    if (current === 'html' && !/<html[\s>]/i.test(code)) issues.push('HTML document root is missing.');
-    if (current === 'html' && !/name=["']viewport["']/i.test(code)) issues.push('Add a responsive viewport meta tag.');
-    if ((code.match(/\{/g) || []).length !== (code.match(/\}/g) || []).length) issues.push('Opening and closing brace counts do not match.');
-    showResult('Basic debug check', issues.length ? issues.join('\n') : 'No obvious issues found by basic checks. This is not a full runtime test or security audit.');
-  } else if (mode === 'explain') {
-    const explanations = {
-      html: 'HTML defines the screen structure and content.',
-      css: 'CSS controls layout, spacing, colours, typography and responsive behaviour.',
-      js: 'JavaScript adds behaviour and interaction.'
-    };
-    showResult('File overview', explanations[current] + '\nSelected file length: ' + files[current].length + ' characters. Code-aware AI explanations are planned for a later phase.');
-  } else {
-    const checks = [
-      ['HTML file', !!files.html.trim()],
-      ['CSS file', !!files.css.trim()],
-      ['JavaScript file', !!files.js.trim()],
-      ['Viewport meta tag', /name=["']viewport["']/i.test(files.html)],
-      ['Stylesheet linked', /styles\.css/.test(files.html)],
-      ['JavaScript linked', /app\.js/.test(files.html)]
-    ];
-    showResult('Project review', checks.map(([name, ok]) => (ok ? '✓ ' : '• ') + name + (ok ? ' — present' : ' — needs attention')).join('\n') + '\nStarter completeness only; device, accessibility and security testing are not connected.');
+$('runMode').addEventListener('click', async () => {
+  persistCurrentEditor();
+  if (mode === 'build') return generateProject();
+  if (mode === 'debug' || mode === 'review') {
+    const result = diagnostics();
+    const lines = [result.summary, ...result.issues.map(x => 'ERROR: ' + x), ...result.warnings.map(x => 'WARNING: ' + x)];
+    lines.push(nativeFiles ? 'These checks inspect project structure only. Run the native dependency and build pipeline before release.' : 'These are structural browser-side checks, not a native Android/iOS build.');
+    return showResult(mode === 'debug' ? 'Project diagnostics' : 'Project review', lines.join('\n'));
+  }
+  if (mode === 'explain') {
+    const descriptions = {'App.tsx':'The React Native application screen and interaction entry point.','package.json':'The project manifest and dependency declarations.','README.md':'Setup, development and project documentation.',html:'HTML defines the screen structure and content.',css:'CSS controls layout, spacing, colours and responsive behaviour.',js:'JavaScript adds behaviour and interaction.'};
+    return showResult('File overview', (descriptions[current] || 'Project source file.') + '\nSelected file length: ' + activeFiles()[current].length + ' characters. AI code-aware explanations will use the server model when that route is implemented.');
+  }
+  if (mode === 'preview') {
+    const result = diagnostics();
+    if (!result.ok) return showResult('Preview blocked by structural errors', result.issues.join('\n'));
+    openPreview();
+    if (!nativeFiles) showResult('Isolated browser preview opened', 'Your web preview is running in a sandboxed frame. Network requests and access to the parent page are blocked. This is not a native mobile emulator.');
   }
 });
 $('newProject').addEventListener('click', () => {
-  Object.assign(files, defaults);
-  $('idea').value = '';
-  $('projectTitle').textContent = 'Untitled mobile project';
-  current = 'html';
-  showFile();
-  showResult('New local project', 'A fresh starter workspace is ready.');
+  Object.assign(files, defaults); nativeFiles = null; currentProjectId = null; $('exportProject').hidden = true;
+  $('idea').value = ''; $('changeRequest').value = ''; $('changeRequest').hidden = true; $('changeRequestLabel').hidden = true; $('projectTitle').textContent = 'Untitled mobile project';
+  $('runMode').textContent = 'Generate app with AI'; $('previewPanel').hidden = true; current = 'html'; showFile();
+  showResult('New project', 'A fresh workspace is ready. Use Generate app with AI after the independent server is connected and you are signed in.');
 });
-$('saveProject').addEventListener('click', () => {
-  files[current] = $('codeEditor').value;
-  try {
-    localStorage.setItem('vt-mobile-developer-project', JSON.stringify({files, idea:$('idea').value, title:$('projectTitle').textContent}));
-    $('editorStatus').textContent = 'Saved in this browser';
-    showResult('Project saved', 'Saved in this browser on this device only. This is not cloud storage or account sync.');
-  } catch (error) {
-    showResult('Could not save', 'Browser storage is unavailable or full. Copy your code before leaving.');
+$('saveProject').addEventListener('click', async () => {
+  persistCurrentEditor();
+  if (nativeFiles && API_BASE && signedInUser) {
+    try {
+      const name = $('projectTitle').textContent || 'Untitled mobile project';
+      const path = currentProjectId ? '/api/projects/' + currentProjectId : '/api/projects';
+      const data = await api(path, {method:currentProjectId ? 'PUT' : 'POST',body:JSON.stringify({name,files:nativeFiles})});
+      currentProjectId = data.project.id;
+      $('exportProject').hidden = false;
+      $('editorStatus').textContent = 'Saved to your account';
+      await loadProjects();
+      return showResult('Project saved securely', 'Saved to your authenticated Mobile Developer account. This is separate from BizAssist and VallyTech Cloud.');
+    } catch (error) { return showResult('Cloud save unavailable', error.message); }
   }
+  try {
+    localStorage.setItem('vt-mobile-developer-project', JSON.stringify({files,nativeFiles,idea:$('idea').value,title:$('projectTitle').textContent}));
+    $('editorStatus').textContent = 'Saved in this browser';
+    showResult('Saved locally', 'Saved in this browser on this device only. This is not account storage or a cloud backup.');
+  } catch (error) { showResult('Could not save', 'Browser storage is unavailable or full. Copy your code before leaving.'); }
+});
+$('signIn').addEventListener('click', () => authenticate(false));
+$('createAccount').addEventListener('click', () => authenticate(true));
+$('projectList').addEventListener('change', () => openSavedProject($('projectList').value));
+$('exportProject').addEventListener('click', async () => {
+  if (!currentProjectId || !API_BASE) return;
+  try {
+    const response = await fetch(API_BASE + '/api/projects/' + currentProjectId + '/export', {credentials:'include'});
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Project export failed.');
+    }
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = 'vallytech-mobile-project.zip';
+    document.body.appendChild(link); link.click(); link.remove();
+    URL.revokeObjectURL(objectUrl);
+    showResult('Project source exported', 'Your saved Expo project files were packaged into a ZIP archive.');
+  } catch (error) { showResult('Export failed', error.message); }
+});
+$('signOut').addEventListener('click', async () => {
+  try { await api('/api/auth/logout',{method:'POST',body:'{}'}); signedInUser=null; await refreshAccount(); showResult('Signed out','Your local project copy remains in this browser.'); }
+  catch (error) { showResult('Sign out failed',error.message); }
 });
 try {
   const saved = JSON.parse(localStorage.getItem('vt-mobile-developer-project') || 'null');
   if (saved && saved.files) {
-    Object.assign(files, saved.files);
-    $('idea').value = saved.idea || '';
-    $('projectTitle').textContent = saved.title || 'Untitled mobile project';
+    Object.assign(files, saved.files); nativeFiles = saved.nativeFiles || null;
+    $('idea').value = saved.idea || ''; $('projectTitle').textContent = saved.title || 'Untitled mobile project';
+    if (nativeFiles) current = nativeFiles['App.tsx'] ? 'App.tsx' : Object.keys(nativeFiles)[0];
   }
 } catch (error) {}
 showFile();
+refreshAccount();
