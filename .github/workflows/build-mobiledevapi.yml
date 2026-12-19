@@ -53,3 +53,5 @@ jobs:
           name: mobiledevapi-bundle
           path: mobiledevapi-bundle.zip
           retention-days: 2
+
+# Rebuild after accepting OPENROUTER_API_KEY as the existing server-side secret.
