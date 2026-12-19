@@ -19,12 +19,11 @@ test("identity issuer accepts only signed EdDSA sessions with verified workspace
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const issuer = "https://identity.test";
-  const audience = issuer;
   const workspaceId = "616a9383-b41f-4a5a-9cb4-3960ae57ba7c";
   const signingSecret = crypto.randomBytes(32).toString("base64url");
   let membershipAllowed = true;
   const handler = createIdentityIssuer({
-    issuer, audience,
+    issuer,
     jwksUrl: "http://127.0.0.1:" + server.address().port + "/jwks.json",
     signingSecret,
     resolveMembership: async (userId, selectedWorkspace) =>
@@ -35,7 +34,6 @@ test("identity issuer accepts only signed EdDSA sessions with verified workspace
       .setProtectedHeader({ alg: "EdDSA", kid: "jv-fish-test-key" })
       .setSubject("test-user-123")
       .setIssuer(issuer)
-      .setAudience(audience)
       .setIssuedAt()
       .setExpirationTime("5m")
       .sign(privateKey);
