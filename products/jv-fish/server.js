@@ -2,9 +2,9 @@
 
 const express = require("express");
 const crypto = require("node:crypto");
-const dns = require("node:dns/promises");
-const net = require("node:net");
-const ipaddr = require("ipaddr.js");
+const { AsyncLocalStorage } = require("node:async_hooks");
+const { createPinnedEgressProxy, resolvePinned } = require("./security/egress-proxy");
+const { createIdentityIssuer } = require("./security/identity-issuer");
 const { Pool } = require("pg");
 const { chromium } = require("playwright");
 
@@ -18,6 +18,35 @@ const IDENTITY_SECRET = String(process.env.JV_FISH_IDENTITY_SECRET || "");
 const DATABASE_URL = String(process.env.DATABASE_URL || "");
 const ENCRYPTION_KEY = Buffer.from(String(process.env.JV_FISH_ENCRYPTION_KEY || ""), "base64");
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false }, max: 5 }) : null;
+const dbScope = new AsyncLocalStorage();
+if (pool) {
+  const unscopedQuery = pool.query.bind(pool);
+  pool.query = async (...args) => {
+    const identity = dbScope.getStore();
+    if (!identity) return unscopedQuery(...args);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT set_config('app.workspace_id',$1,true), set_config('app.user_id',$2,true)", [identity.workspaceId, identity.userId]);
+      const result = await client.query(...args);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  };
+}
+const identityIssuer = process.env.JV_FISH_OIDC_ISSUER && process.env.JV_FISH_OIDC_AUDIENCE &&
+  process.env.JV_FISH_OIDC_JWKS_URL && IDENTITY_SECRET.length >= 32
+  ? createIdentityIssuer({
+      issuer: process.env.JV_FISH_OIDC_ISSUER,
+      audience: process.env.JV_FISH_OIDC_AUDIENCE,
+      jwksUrl: process.env.JV_FISH_OIDC_JWKS_URL,
+      signingSecret: IDENTITY_SECRET
+    }) : null;
 const MAX_ACTIONS = 12;
 const MAX_TEXT = 20000;
 const hostSafetyCache = new Map();
@@ -57,10 +86,14 @@ async function requireWorkspaceIdentity(req, res, next) {
     );
     if (!nonce.rowCount) return res.status(401).json({ success: false, error: "The JV Fish identity assertion has already been used." });
     await pool.query("DELETE FROM jv_fish_identity_nonces WHERE expires_at < NOW() - INTERVAL '1 hour'");
-    const member = await pool.query("SELECT role FROM jv_fish_workspace_members WHERE workspace_id=$1 AND user_id=$2 LIMIT 1", [identity.workspaceId, identity.userId]);
+    const scope = { userId: identity.userId, workspaceId: identity.workspaceId };
+    const member = await dbScope.run(scope, () => pool.query(
+      "SELECT role FROM jv_fish_workspace_members WHERE workspace_id=$1 AND user_id=$2 LIMIT 1",
+      [identity.workspaceId, identity.userId]
+    ));
     if (!member.rowCount) return res.status(403).json({ success: false, error: "The user is not a member of this JV Fish workspace." });
-    req.identity = { userId: identity.userId, workspaceId: identity.workspaceId, role: member.rows[0].role };
-    return next();
+    req.identity = { ...scope, role: member.rows[0].role };
+    return dbScope.run(req.identity, () => next());
   } catch { return res.status(503).json({ success: false, error: "JV Fish could not verify workspace membership." }); }
 }
 function requireRole(...allowed) {
@@ -93,33 +126,14 @@ function decryptState(value) {
   decipher.setAuthTag(bytes.subarray(12, 28));
   return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8"));
 }
-function isPrivateAddress(address) {
-  try {
-    const parsed = ipaddr.parse(address);
-    if (parsed.kind() === "ipv6" && parsed.isIPv4MappedAddress()) {
-      return parsed.toIPv4Address().range() !== "unicast";
-    }
-    return parsed.range() !== "unicast";
-  } catch {
-    return true;
-  }
-}
 async function validatePublicUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("A valid public URL is required."); }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Only public HTTP(S) URLs are allowed.");
-  const host = url.hostname.toLowerCase().replace(/\.$/, "");
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      host.endsWith(".internal") || host === "metadata.google.internal" || net.isIP(host) && isPrivateAddress(host)) {
-    throw new Error("Private, local and metadata network destinations are blocked.");
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      (url.port && !["80", "443"].includes(url.port))) {
+    throw new Error("Only credential-free public HTTP(S) URLs on ports 80 and 443 are allowed.");
   }
-  if (!hostSafetyCache.has(host)) {
-    hostSafetyCache.set(host, dns.lookup(host, { all: true }).then(rows => {
-      if (!rows.length || rows.some(row => isPrivateAddress(row.address))) throw new Error("The destination resolves to a private or reserved network address.");
-      return true;
-    }).catch(error => { hostSafetyCache.delete(host); throw error; }));
-  }
-  await hostSafetyCache.get(host);
+  await resolvePinned(url.hostname);
   return url.toString();
 }
 async function recordEvent(client, workspaceId, taskId, actor, type, details = {}) {
@@ -128,6 +142,11 @@ async function recordEvent(client, workspaceId, taskId, actor, type, details = {
     [workspaceId, taskId, actor, type, JSON.stringify(details)]
   );
 }
+
+app.post("/v1/identity/assert", async (req, res) => {
+  if (!identityIssuer) return res.status(503).json({ success: false, error: "The VallyTechSolutions OIDC identity provider is not configured." });
+  return identityIssuer(req, res);
+});
 
 app.get("/health", async (_req, res) => {
   let database = false;
@@ -230,6 +249,7 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
   let taskId;
   try {
     await client.query("BEGIN");
+    await client.query("SELECT set_config('app.workspace_id',$1,true), set_config('app.user_id',$2,true)", [workspaceId, actor]);
     if (body.taskId) {
       const existing = await client.query(
         "SELECT id,target_url,instructions FROM jv_fish_browser_tasks WHERE id=$1 AND workspace_id=$2 AND requested_by=$3 AND status='queued' FOR UPDATE",
@@ -257,7 +277,10 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
   }
 
   let browser;
+  const egressProxy = createPinnedEgressProxy();
+  let proxyUrl;
   try {
+    proxyUrl = await egressProxy.listen();
     let storageState;
     if (body.profileId) {
       const profile = await pool.query(
@@ -267,7 +290,7 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
       if (!profile.rowCount) throw new Error("The requested browser profile was not found in this workspace.");
       if (profile.rows[0].storage_state_ciphertext) storageState = decryptState(profile.rows[0].storage_state_ciphertext);
     }
-    browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    browser = await chromium.launch({ headless: true, proxy: { server: proxyUrl, bypass: "" }, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
     const context = await browser.newContext({ ...(storageState ? { storageState } : {}), acceptDownloads: true });
     await context.route("**/*", async route => {
       try { await validatePublicUrl(route.request().url()); await route.continue(); }
@@ -318,10 +341,12 @@ app.post("/v1/browser/run", requireServiceToken, requireWorkspaceIdentity, requi
     );
     await context.close();
     await browser.close();
+    await egressProxy.close();
     client.release();
     return res.json({ success: true, taskId, result });
   } catch (error) {
     if (browser) await browser.close().catch(() => {});
+    await egressProxy.close().catch(() => {});
     await pool.query("UPDATE jv_fish_browser_tasks SET status='failed',error=$2,finished_at=NOW() WHERE id=$1", [taskId, String(error.message || "Browser task failed").slice(0, 500)]).catch(() => {});
     await pool.query(
       "INSERT INTO jv_fish_browser_events(workspace_id,task_id,actor_user_id,event_type,details) VALUES($1,$2,$3,'task_failed',$4::jsonb)",
