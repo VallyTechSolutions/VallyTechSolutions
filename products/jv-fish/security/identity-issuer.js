@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const { createRemoteJWKSet, jwtVerify } = require("jose");
 
-function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret }) {
+function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret, resolveMembership }) {
   if (!issuer || !audience || !jwksUrl || !signingSecret || Buffer.byteLength(signingSecret) < 32) {
     throw new Error("OIDC issuer, audience, JWKS URL and a 32-byte JV Fish signing secret are required.");
   }
@@ -14,16 +14,19 @@ function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret }) {
     if (!token) return res.status(401).json({ success: false, error: "A verified VallyTechSolutions sign-in token is required." });
     try {
       const { payload } = await jwtVerify(token, jwks, {
-        issuer, audience, algorithms: ["RS256", "ES256"], clockTolerance: 5
+        issuer, audience, algorithms: ["EdDSA"], clockTolerance: 5
       });
+      const workspaceId = String(req.body?.workspaceId || "");
       if (typeof payload.sub !== "string" || !payload.sub ||
-          typeof payload.jv_workspace_id !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.jv_workspace_id)) {
-        return res.status(403).json({ success: false, error: "The verified account is not mapped to a JV Fish workspace." });
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId)) {
+        return res.status(400).json({ success: false, error: "A valid JV Fish workspace selection is required." });
+      }
+      if (!await resolveMembership(payload.sub, workspaceId)) {
+        return res.status(403).json({ success: false, error: "The verified account is not a member of that JV Fish workspace." });
       }
       const identity = {
         userId: payload.sub,
-        workspaceId: payload.jv_workspace_id,
+        workspaceId,
         issuedAt: Math.floor(Date.now() / 1000),
         nonce: crypto.randomBytes(24).toString("base64url")
       };
