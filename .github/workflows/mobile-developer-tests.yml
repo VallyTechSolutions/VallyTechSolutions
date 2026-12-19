@@ -1,0 +1,22 @@
+name: Mobile Developer checks
+on:
+  pull_request:
+    paths:
+      - 'mobile-developer/**'
+      - 'package.json'
+      - '.github/workflows/mobile-developer-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile-developer/**'
+      - 'package.json'
+      - '.github/workflows/mobile-developer-tests.yml'
+jobs:
+  diagnostics-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
