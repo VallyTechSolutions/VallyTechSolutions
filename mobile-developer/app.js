@@ -61,16 +61,7 @@ function setMode(next) {
   $('modeHint').textContent = hints[mode];
 }
 function diagnostics() {
-  if (nativeFiles) {
-    const issues = [], warnings = [];
-    let manifest;
-    try { manifest = JSON.parse(nativeFiles['package.json'] || ''); } catch { issues.push('package.json is missing or invalid JSON.'); }
-    if (!nativeFiles['App.tsx'] && !nativeFiles['app/index.tsx']) issues.push('Expo application entry point App.tsx or app/index.tsx is missing.');
-    if (!manifest || !manifest.dependencies || !manifest.dependencies.expo) issues.push('Expo dependency is missing from package.json.');
-    if (!nativeFiles['README.md']) warnings.push('Add a README with setup and run instructions.');
-    return {ok:issues.length===0,issues,warnings,summary:issues.length?'Native project checks found issues.':warnings.length?'Native project structure looks plausible; review the warnings.':'Native project structure checks passed. This is not a native build.'};
-  }
-  return window.MobileProjectChecks.analyze(files);
+  if (nativeFiles) return window.MobileProjectChecks.analyzeNative(nativeFiles);;
 }
 function openPreview() {
   if (nativeFiles) {
