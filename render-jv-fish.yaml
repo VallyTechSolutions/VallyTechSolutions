@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: bizassist-ai-recovery-test
+    runtime: docker
+    repo: https://github.com/VallyTechSolutions/VallyTechSolutions
+    branch: feat/jv-fish-independent-platform
+    rootDir: products/jv-fish
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JV_FISH_SERVICE_TOKEN
+        sync: false
+      - key: JV_FISH_IDENTITY_SECRET
+        sync: false
+      - key: JV_FISH_ENCRYPTION_KEY
+        sync: false
+      - key: JV_FISH_OIDC_ISSUER
+        sync: false
+      - key: JV_FISH_OIDC_JWKS_URL
+        sync: false
