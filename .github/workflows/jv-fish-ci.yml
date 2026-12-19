@@ -27,6 +27,7 @@ jobs:
       - run: node --check server.js
       - run: node --check security/egress-proxy.js
       - run: node --check security/identity-issuer.js
+      - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Build Chromium browser image
         run: docker build -t jv-fish-ci .
