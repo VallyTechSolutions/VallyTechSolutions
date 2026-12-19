@@ -9,7 +9,7 @@ on:
       - 'mobile-developer/server.js'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   actions: write
 jobs:
   bundle:
@@ -41,6 +41,12 @@ jobs:
           node --input-type=module -e "import('./index.mjs').then(m => { if (typeof m.createHandler !== 'function' || typeof m.default.fetch !== 'function') process.exit(2); console.log('Self-contained Neon function imports successfully'); })"
           zip -qr ../mobiledevapi-bundle.zip index.mjs index.cjs
           cd ..
+          base64 -w0 mobiledevapi-bundle.zip > mobiledevapi-bundle.b64
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mobiledevapi-bundle.b64
+          git commit -m 'Add encoded Neon deployment bundle'
+          git push origin HEAD:repair/mobiledevapi-dependency
           unzip -l mobiledevapi-bundle.zip
       - uses: actions/upload-artifact@v4
         with:
