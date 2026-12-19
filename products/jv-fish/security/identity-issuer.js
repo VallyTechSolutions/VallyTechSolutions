@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 
 
 function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret, resolveMembership }) {
-  if (!issuer || !audience || !jwksUrl || !signingSecret || Buffer.byteLength(signingSecret) < 32) {
+  if (!issuer || !jwksUrl || !signingSecret || Buffer.byteLength(signingSecret) < 32) {
     throw new Error("OIDC issuer, audience, JWKS URL and a 32-byte JV Fish signing secret are required.");
   }
   const jwksPromise = import("jose").then(({ createRemoteJWKSet }) => createRemoteJWKSet(new URL(jwksUrl)));
@@ -16,7 +16,7 @@ function createIdentityIssuer({ issuer, audience, jwksUrl, signingSecret, resolv
     try {
       const [{ jwtVerify }, jwks] = await Promise.all([import("jose"), jwksPromise]);
       ({ payload } = await jwtVerify(token, jwks, {
-        issuer, audience, algorithms: ["EdDSA"], clockTolerance: 5
+        issuer, ...(audience ? { audience } : {}), algorithms: ["EdDSA"], clockTolerance: 5
       }));
     } catch {
       return res.status(401).json({ success: false, error: "The Neon Auth token is invalid, expired or not issued by the configured identity provider." });
