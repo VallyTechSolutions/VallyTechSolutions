@@ -1,0 +1,29 @@
+name: Web Agent checks
+
+on:
+  pull_request:
+    paths:
+      - "web-agent/**"
+      - ".github/workflows/web-agent.yml"
+  push:
+    branches:
+      - "feat/vallytech-web-agent-foundation"
+    paths:
+      - "web-agent/**"
+      - ".github/workflows/web-agent.yml"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-agent
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-agent/package.json
+      - run: npm install --ignore-scripts
+      - run: npm test
