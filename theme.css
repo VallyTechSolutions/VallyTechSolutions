@@ -1,0 +1,57 @@
+body,body section,body .site-header,body .site-footer{
+ background:#070c1a!important;color:#eef3ff!important}
+body :is(h1,h2,h3,h4,p,li,a,span,strong,small){
+ color:#eef3ff!important}
+body :is(.eyebrow,.service-number,.promise-index){
+ color:#ffc93c!important}
+body :is(.service-card,.promise-card,.contact-card,
+ .bizassist-feature,.website-builder-feature,
+ .cloud-hero-callout){
+ background:#111c36!important;
+ border:1px solid #3a57a0!important;
+ border-radius:24px!important;
+ box-shadow:0 0 28px #5b6dff44!important}
+body :is(.button,.nav-cta){
+ background:linear-gradient(120deg,#2f7bff,#7a4dff)!important;
+ color:#fff!important;border:0!important;
+ border-radius:999px!important}
+body{background:
+ radial-gradient(circle at 80% 0,#2a2470 0,
+ transparent 520px) #070c1a!important}
+body h1{font-size:clamp(2.6rem,11vw,5rem)!important;
+ line-height:1.05!important}
+body h2{font-size:clamp(2rem,8.5vw,3.4rem)!important;
+ line-height:1.1!important}
+body :is(h1,h2) :is(em,span){
+ background:linear-gradient(90deg,#4dd4ff,#a37bff);
+ -webkit-background-clip:text;background-clip:text;
+ color:transparent!important}
+body .services-grid{display:grid!important;
+ gap:14px!important;border:0!important;
+ grid-template-columns:
+ repeat(auto-fit,minmax(260px,1fr))!important}
+body .service-card{min-height:0!important;
+ padding:26px!important}
+body .site-header{position:sticky!important;top:0;
+ z-index:50;backdrop-filter:blur(14px)}
+body .wa{position:fixed;right:16px;bottom:16px;
+ z-index:60;padding:14px 22px;border-radius:999px;
+ background:#25d366;color:#04210f!important;
+ font-weight:800;text-decoration:none;
+ box-shadow:0 8px 28px #25
+cd ~/site
+cat >> theme.css <<'EOF'
+body h1{font-size:clamp(2.6rem,11vw,5rem)!important}
+body h2{font-size:clamp(2rem,8.5vw,3.4rem)!important}
+body :is(h1,h2) :is(em,span){color:#a9b8ff!important}
+body .services-grid{gap:14px!important;border:0!important;
+grid-template-columns:repeat(auto-fit,minmax(260px,1fr))!important}
+body .service-card{min-height:0!important}
+body .wa{position:fixed;right:16px;bottom:16px;z-index:60;
+padding:14px 22px;border-radius:99px;background:#25d366}
+body .brand>:first-child,body .core-mark{
+font-size:0!important;border:0!important;
+background:url(logo.svg) center/contain no-repeat!important}
+body .brand>:first-child{width:46px!important;height:46px!important}
+body .core-mark{width:130px;height:130px;display:block}
+body .core-line{display:none!important}
