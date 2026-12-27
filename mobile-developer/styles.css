@@ -36,3 +36,6 @@
 .planBtn{display:block;text-align:center;background:#0b2a66;color:#fff;padding:13px;border-radius:10px;text-decoration:none;font-weight:800}.planBtn.dark{background:#ffd21f;color:#111}.pop{position:absolute;top:-14px;left:50%;transform:translateX(-50%);background:#ffd21f;color:#111;font-weight:900;padding:6px 14px;border-radius:20px;white-space:nowrap}.cancel{text-align:center;color:#9db1d8;font-size:13px}
 .payPlans a{position:relative;display:block;background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff;text-decoration:none;font-weight:800;padding:14px;border-radius:12px;margin:10px 0}.payPlans a.gold{border:2px solid #ffd21f}.payPlans span{position:absolute;right:16px;top:35%}.payPlans em{background:#ffd21f;color:#111;font-size:10px;padding:3px 7px;border-radius:10px}
 .payMethods div{display:flex;justify-content:space-between;gap:8px;background:#071633;border:1px solid #1d3a73;border-radius:12px;padding:14px;margin:10px 0}.payMethods span{color:#9db1d8}.payMethods em{font-style:normal;font-size:11px;border:1px solid #35548f;padding:4px 8px;border-radius:12px;white-space:nowrap}.payMethods .avail{border-color:#22c55e}.avail em{color:#22c55e;border-color:#22c55e}
+.priceCard.featured li,.priceCard.featured .cancel{color:#e8efff!important}
+.priceCard.featured:before{content:none!important}
+.pcHead h3 small{color:#9db1d8!important}
