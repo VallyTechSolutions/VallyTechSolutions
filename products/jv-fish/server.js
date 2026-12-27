@@ -156,6 +156,7 @@ app.post("/v1/identity/assert", async (req, res) => {
 });
 
 app.get("/", (_req, res) => res.sendFile(__dirname + "/public.html"));
+app.get("/lead-hunter", (_req,res)=>res.sendFile(__dirname+"/lead-hunter.html"));
 app.get("/admin", (_req, res) => res.sendFile(__dirname + "/dashboard.html"));
 app.get("/health/live", (_req, res) => {
   return res.status(200).json({ service: "JV Fish", status: "alive" });
