@@ -11,8 +11,25 @@ services:
     renderSubdomainPolicy: enabled
   - type: web
     name: jv-brain-lab
-    runtime: node
+    runtime: docker
     branch: feat/jv-fish-independent-platform
     rootDir: products/jv-fish
-    buildCommand: npm install
-    startCommand: npm start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health/live
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JV_FISH_ENCRYPTION_KEY
+        sync: false
+      - key: JV_FISH_IDENTITY_SECRET
+        sync: false
+      - key: JV_FISH_SERVICE_TOKEN
+        sync: false
+      - key: JV_FISH_OIDC_ISSUER
+        sync: false
+      - key: JV_FISH_OIDC_JWKS_URL
+        sync: false
+      - key: JV_FISH_OIDC_AUDIENCE
+        sync: false
