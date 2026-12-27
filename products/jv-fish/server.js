@@ -437,5 +437,6 @@ app.post("/dashboard/sign", (req, res) => {
   return res.json({ identity, signature });
 });
 
+require('./client')(app, pool);
 app.listen(PORT, () => console.log("JV Fish browser service listening on " + PORT));
 process.on("SIGTERM", async () => { if (pool) await pool.end().catch(() => {}); process.exit(0); });
