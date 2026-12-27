@@ -155,7 +155,7 @@ app.post("/v1/identity/assert", async (req, res) => {
   return identityIssuer(req, res);
 });
 
-app.get("/", (_req, res) => res.json({ service: "JV Fish", status: "ready", health: "/health" }));
+app.get("/", (_req, res) => res.sendFile(__dirname + "/dashboard.html"));
 app.get("/health/live", (_req, res) => {
   return res.status(200).json({ service: "JV Fish", status: "alive" });
 });
@@ -424,6 +424,16 @@ app.post("/v1/memory", requireServiceToken, requireWorkspaceIdentity, requireRol
     [workspaceId, ownerUserId, category, memoryKey, JSON.stringify(body.content), body.sourceTaskId || null]
   );
   return res.json({ success: true, memory: result.rows[0] });
+});
+
+
+app.post("/dashboard/sign", (req, res) => {
+  const { token, userId, workspaceId } = req.body || {};
+  if (!safeToken(String(token || ""))) return res.status(401).json({ success:false, error:"Invalid service token." });
+  if (!userId || !workspaceId) return res.status(400).json({ success:false, error:"userId and workspaceId required." });
+  const identity = Buffer.from(JSON.stringify({ userId:String(userId), workspaceId:String(workspaceId), issuedAt:Math.floor(Date.now()/1000), nonce:crypto.randomBytes(24).toString("hex") })).toString("base64url");
+  const signature = crypto.createHmac("sha256", IDENTITY_SECRET).update(identity).digest("hex");
+  return res.json({ identity, signature });
 });
 
 app.listen(PORT, () => console.log("JV Fish browser service listening on " + PORT));
