@@ -7,3 +7,4 @@ services:
     rootDir: products/jv-fish
     buildCommand: npm install
     startCommand: npm start
+    autoDeployTrigger: commit
