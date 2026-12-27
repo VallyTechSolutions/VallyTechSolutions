@@ -23,3 +23,9 @@
 .payPlans a:nth-child(2) small{color:#333}
 .payMethods div{border-radius:14px;background:#0b2037}
 .payMethods div:nth-child(3){border-color:#16a34a}
+.planBtn{display:block;text-align:center;padding:13px;border-radius:10px;background:#12325e;color:#fff;text-decoration:none;font-weight:700;margin-top:14px}
+.planBtn.dark{background:#111;color:#ffd21f}
+.priceCard ul{list-style:none;padding:0}
+.payPlans{grid-template-columns:1fr}
+.payPlans a{text-align:left}
+.payMethods{grid-template-columns:1fr}
