@@ -9,3 +9,10 @@ services:
     staticPublishPath: .
     autoDeployTrigger: commit
     renderSubdomainPolicy: enabled
+  - type: web
+    name: jv-brain-lab
+    runtime: node
+    branch: feat/jv-fish-independent-platform
+    rootDir: products/jv-fish
+    buildCommand: npm install
+    startCommand: npm start
