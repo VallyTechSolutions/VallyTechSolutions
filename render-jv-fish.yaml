@@ -1,5 +1,5 @@
 services:
-    - type: web
+  - type: web
     name: jv-fish
     runtime: node
     plan: free
