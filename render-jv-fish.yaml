@@ -2,6 +2,7 @@ services:
     - type: web
     name: jv-fish
     runtime: node
+    plan: free
     branch: feat/jv-fish-independent-platform
     rootDir: products/jv-fish
     buildCommand: npm install
