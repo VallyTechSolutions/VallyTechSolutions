@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JV Series | VallyTechSolutions</title>
+<style>
+body{margin:0;background:#050a18;color:#fff;font-family:sans-serif;padding:20px;max-width:760px;margin:auto}
+a{color:#7cc4ff}.ep{margin:28px 0}iframe{border:0;border-radius:12px;width:100%;max-width:420px;height:560px}
+.soon{opacity:.7}
+</style></head><body>
+<p><a href="../">&larr; VallyTechSolutions</a></p>
+<h1>🎬 JV Series</h1>
+<p>AI-made story series. A new episode every day.</p>
+<div id="list"><p class="soon">Loading episodes...</p></div>
+<script>
+fetch('episodes.json').then(r=>r.json()).then(function(eps){
+  eps=eps.filter(function(e){return e.youtube&&e.youtube!=='VIDEO_ID'}).reverse();
+  var box=document.getElementById('list');
+  if(!eps.length){box.innerHTML='<p class="soon">Episode 1 is coming soon.</p>';return}
+  box.innerHTML=eps.map(function(e){
+    return '<div class="ep"><h2>'+e.title+'</h2><p>'+e.date+'</p><iframe src="https://www.youtube.com/embed/'+e.youtube+'" allowfullscreen></iframe></div>'
+  }).join('')
+}).catch(function(){document.getElementById('list').innerHTML='<p class="soon">Could not load episodes.</p>'});
+</script></body></html>
