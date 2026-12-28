@@ -6,7 +6,7 @@ module.exports=(app,pool)=>{
  const hash=(p,s=crypto.randomBytes(16).toString('hex'))=>s+':'+crypto.scryptSync(p,s,64).toString('hex');
  const sign=o=>{const b=Buffer.from(JSON.stringify(o)).toString('base64url');return b+'.'+crypto.createHmac('sha256',secret).update(b).digest('hex')};
  const auth=(req,res,next)=>{try{const t=(req.headers.authorization||'').replace('Bearer ','');const[b,s]=t.split('.');if(crypto.createHmac('sha256',secret).update(b).digest('hex')!==s)throw 0;req.user=JSON.parse(Buffer.from(b,'base64url'));next()}catch{res.status(401).json({error:'Login required'})}};
- async function init(){if(!pool)return;try{await pool.query(`CREATE TABLE IF NOT EXISTS jv_fish_clients(email TEXT PRIMARY KEY,pass TEXT,plan TEXT DEFAULT 'free',credits INT DEFAULT 20,created TIMESTAMPTZ DEFAULT now())`);dbOk=true}catch(e){console.warn('client db',e.code)}}
+ async function init(){if(!pool)return;try{await pool.query(`CREATE TABLE IF NOT EXISTS jv_fish_clients(email TEXT PRIMARY KEY,pass TEXT,plan TEXT DEFAULT 'free',credits INT DEFAULT 20,created TIMESTAMPTZ DEFAULT now())`);dbOk=true}catch(e){console.warn('client db',e.code,e.message)}}
  init();
  async function getUser(email){if(dbOk){const r=await pool.query('SELECT * FROM jv_fish_clients WHERE email=$1',[email]);return r.rows[0]}return users.get(email)}
  async function saveUser(u){if(dbOk)await pool.query('INSERT INTO jv_fish_clients(email,pass,plan,credits) VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET pass=$2,plan=$3,credits=$4',[u.email,u.pass,u.plan,u.credits]);else users.set(u.email,u)}
