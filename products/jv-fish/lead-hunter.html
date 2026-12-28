@@ -1,0 +1,9 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>JV Fish Lead Hunter</title><body style="font-family:Arial;background:#07152f;color:#fff;padding:22px"><h1>🐟 JV Fish Outreach</h1><p id="count"></p><div style="background:#12294f;padding:18px;border-radius:14px"><h2 id="name"></h2><p id="info"></p><p id="pitch" style="white-space:pre-wrap"></p></div><button onclick="send()" style="width:100%;padding:18px;background:#22c55e;color:#fff;font-size:20px;font-weight:900;border:0;border-radius:12px;margin-top:15px">Send on WhatsApp</button><button onclick="next()" style="width:100%;padding:15px;background:#facc15;font-weight:900;border:0;border-radius:12px;margin-top:10px">Next Lead</button><script>
+let leads=[["Shaheen's Barber","Victoria Rd, Cape Town","27762484560"],["The Traditional Barber","Myrtle St, Cape Town","27748367574"],["Sabeena Barber","Goodwood","27683278786"]];
+let i=+localStorage.jv_i||0;
+function show(){if(i>=leads.length){name.textContent="Done 🎉";info.textContent="All leads contacted";pitch.textContent="";count.textContent="";return}
+let l=leads[i];count.textContent="Lead "+(i+1)+" / "+leads.length;name.textContent=l[0];info.textContent=l[1];
+pitch.textContent="Hello "+l[0]+", I am Jeanvally from VallyTechSolutions in Cape Town. I saw your business online but no proper website. I can build you a professional website with WhatsApp booking button for R1,500-R2,500, ready in 3 days. 50% deposit to start. Can I send you an example?"}
+function send(){window.open("https://wa.me/"+leads[i][2]+"?text="+encodeURIComponent(pitch.textContent));i++;localStorage.jv_i=i;setTimeout(show,1000)}
+function next(){i++;localStorage.jv_i=i;show()}show();
+</script>

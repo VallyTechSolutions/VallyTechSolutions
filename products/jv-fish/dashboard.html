@@ -1,0 +1,36 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JV Fish</title>
+<style>*{box-sizing:border-box}body{margin:0;padding:18px;font-family:Arial,sans-serif;color:#fff;background:radial-gradient(circle at top right,#075985 0,#07152f 38%,#020617 100%);min-height:100vh}h1{margin:10px 0 6px;font-size:34px}input,textarea{width:100%;padding:15px;margin:7px 0;border-radius:14px;border:1px solid #1d4ed8;background:#0f2044;color:#fff;font-size:16px}input:focus,textarea:focus{border-color:#facc15;outline:none}button{width:100%;padding:15px;margin:7px 0;border:0;border-radius:14px;background:linear-gradient(90deg,#0284c7,#2563eb);color:#fff;font-size:16px;font-weight:800}pre{margin-top:18px;padding:16px;border-radius:16px;background:#020617;border:1px solid #facc15;color:#e2e8f0;white-space:pre-wrap;word-break:break-word}.tag{color:#cbd5e1;line-height:1.5}.tag b{color:#facc15}</style>
+<h1>🐟 JV Fish Dashboard</h1><p class="tag"><b>JV Fish</b> — Your business partner.<br>Fresh fish, smart business, Cape Town.</p>
+<input id="token" type="password" placeholder="JV_FISH_SERVICE_TOKEN">
+<input id="userId" placeholder="User ID">
+<input id="workspaceId" placeholder="Workspace ID">
+<button onclick="save()">Save login</button>
+<button onclick="call('GET','/health')">Test Health</button>
+<button onclick="call('GET','/v1/profiles')">List Profiles</button>
+<button onclick="call('GET','/v1/memory')">List Memory</button>
+<textarea id="body" rows="6">{"name":"Test Profile","description":"dashboard test"}</textarea>
+<button onclick="call('POST','/v1/profiles')">Create Profile (JSON above)</button>
+<button onclick="presetMemory()">Preset Memory JSON</button>
+<button onclick="call('POST','/v1/memory')">Save Memory (JSON above)</button>
+<textarea id="taskBody" rows="6">{"title":"Dashboard test task"}</textarea>
+<button onclick="call('POST','/v1/tasks','taskBody')">Create Task (JSON above)</button>
+<pre id="out">Ready</pre>
+<script>
+for(const id of['token','userId','workspaceId'])document.getElementById(id).value=localStorage.getItem(id)||'';
+function save(){for(const id of['token','userId','workspaceId'])localStorage.setItem(id,document.getElementById(id).value.trim());out.textContent='Saved'}
+function presetMemory(){body.value=JSON.stringify({category:'project',memoryKey:'dashboard-test',content:{note:'hello from dashboard'}},null,2)}
+async function call(method,path,bodyId='body'){
+ out.textContent='Loading...';
+ try{
+  let headers={'Content-Type':'application/json'};
+  if(path.startsWith('/v1/')){
+   const s=await fetch('/dashboard/sign',{method:'POST',headers,body:JSON.stringify({token:token.value.trim(),userId:userId.value.trim(),workspaceId:workspaceId.value.trim()})});
+   const sj=await s.json(); if(!s.ok)throw new Error(JSON.stringify(sj));
+   headers={...headers,'Authorization':'Bearer '+token.value.trim(),'x-jv-fish-identity':sj.identity,'x-jv-fish-signature':sj.signature};
+  }
+  const r=await fetch(path,{method,headers,body:method==='POST'?document.getElementById(bodyId).value:undefined});
+  out.textContent=r.status+'\n'+await r.text();
+ }catch(e){out.textContent='Error: '+e.message}
+}
+</script>
