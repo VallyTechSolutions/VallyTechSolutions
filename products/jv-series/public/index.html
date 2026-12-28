@@ -1,0 +1,9 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JV Series - VallyTechSolutions</title>
+<body style="margin:0;background:#050a18;color:#fff;font-family:sans-serif;padding:20px">
+<h1>🎬 JV Series</h1><p>A new episode every day.</p><div id="list"></div>
+<script>
+fetch('/api/episodes').then(r=>r.json()).then(eps=>{
+  document.getElementById('list').innerHTML=eps.map(e=>`<h2>${e.title}</h2><p>${e.date}</p>
+  <iframe width="100%" height="480" src="https://www.youtube.com/embed/${e.youtube}" allowfullscreen style="border:0;border-radius:12px;max-width:400px"></iframe>`).join('')});
+</script></body>
